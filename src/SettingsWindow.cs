@@ -1533,6 +1533,8 @@ namespace Kovan
                     var fr = new DispatcherFrame(); var tt = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) }; tt.Tick += delegate { tt.Stop(); fr.Continue = false; }; tt.Start(); Dispatcher.PushFrame(fr);
                     Log.Write("scroll-test " + k + " wheel: target " + target.GetType().Name + " handled " + we.Handled + " offset " + sv.VerticalOffset);
                 }
+                SelectTab(TabKeys[0]); Win.UpdateLayout(); sv.ScrollToVerticalOffset(120); Win.UpdateLayout();
+                Render((FrameworkElement)Win.Content, prefix + "-small.png");
                 Win.Width = 1000; Win.Height = baseH;
             }
             foreach (var k in TabKeys)
