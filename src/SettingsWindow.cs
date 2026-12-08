@@ -168,6 +168,15 @@ namespace Kovan
                 var wa = SystemParameters.WorkArea;
                 Win.Width = Math.Min(lastSize.Width, wa.Width); Win.Height = Math.Min(lastSize.Height, wa.Height);
             }
+            if (!shot)
+            {
+                // ekranin ortasina degil, kullanilabilir alanin (menu cubugu ve sabit dock disi) ortasina: alt kismi dock'un
+                // altinda kalip sayfanin sonu ve dugmeler gorunmez olmasin
+                var wa = SystemParameters.WorkArea;
+                Win.Width = Math.Min(Win.Width, wa.Width); Win.Height = Math.Min(Win.Height, wa.Height);
+                Win.WindowStartupLocation = WindowStartupLocation.Manual;
+                Win.Left = wa.Left + (wa.Width - Win.Width) / 2; Win.Top = wa.Top + (wa.Height - Win.Height) / 2;
+            }
             Win.Closed += delegate
             {
                 if (!shot) SaveSize(Win.WindowState == WindowState.Normal ? new Size(Win.ActualWidth, Win.ActualHeight)
@@ -1506,6 +1515,26 @@ namespace Kovan
                 Log.Write("size-roundtrip: " + lastSize.Width + "x" + lastSize.Height);
             }
             double baseH = Win.Height;
+            // --scroll-test: kucuk pencerede her sekme kayiyor mu (kovan.log'a yazar)
+            if (Array.IndexOf(av, "--scroll-test") >= 0)
+            {
+                Win.Width = Win.MinWidth; Win.Height = Win.MinHeight;
+                foreach (var k in TabKeys)
+                {
+                    SelectTab(k); Win.UpdateLayout();
+                    sv.ScrollToVerticalOffset(200); Win.UpdateLayout();
+                    Log.Write("scroll-test " + k + ": win " + Win.ActualWidth + "x" + Win.ActualHeight + " viewport " + sv.ViewportHeight + " extent " + sv.ExtentHeight + " scrollable " + sv.ScrollableHeight + " offset " + sv.VerticalOffset);
+                    // tekerlek: sayfanin ortasindaki bir ogeye tekerlek olayi gonder, yumusak kaydirma bitene kadar bekle
+                    sv.ScrollToVerticalOffset(0); Win.UpdateLayout();
+                    var target = sv.InputHitTest(new Point(sv.ActualWidth / 2, sv.ActualHeight / 2)) as UIElement ?? sv;
+                    var we = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+                    target.RaiseEvent(we);
+                    if (!we.Handled) { we = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.MouseWheelEvent }; target.RaiseEvent(we); }
+                    var fr = new DispatcherFrame(); var tt = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) }; tt.Tick += delegate { tt.Stop(); fr.Continue = false; }; tt.Start(); Dispatcher.PushFrame(fr);
+                    Log.Write("scroll-test " + k + " wheel: target " + target.GetType().Name + " handled " + we.Handled + " offset " + sv.VerticalOffset);
+                }
+                Win.Width = 1000; Win.Height = baseH;
+            }
             foreach (var k in TabKeys)
             {
                 SelectTab(k);

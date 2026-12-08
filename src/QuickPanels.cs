@@ -1088,7 +1088,7 @@ namespace Kovan
 
         Border Card(Item it)
         {
-            var card = new Border { Padding = new Thickness(10, 7, 8, 8), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(9), Background = Ui.TBrush("#14FFFFFF") };
+            var card = new Border { Padding = new Thickness(10, 7, 8, 8), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(9), Background = Ui.TBrush("#14FFFFFF"), Tag = (uint?)it.Id };
             var g = new Grid();
             var sp = new StackPanel();
             var head = Cols("*", "Auto");
@@ -1131,7 +1131,12 @@ namespace Kovan
 
         void ClearAll()
         {
-            try { Listener.ClearNotifications(); } catch (Exception ex) { Log.Write("Bildirimleri temizleme: " + ex.Message); }
+            // ClearNotifications bazi bildirimlerde "Element not found" verip hicbirini silmiyor: tek tek silinir
+            var ids = new List<uint>();
+            foreach (var c in list.Children.OfType<Border>()) { var id = c.Tag as uint?; if (id.HasValue) ids.Add(id.Value); }
+            int fail = 0;
+            foreach (var id in ids) try { Listener.RemoveNotification(id); } catch { fail++; }
+            if (ids.Count == 0 || fail > 0) try { Listener.ClearNotifications(); } catch (Exception ex) { Log.Write("Bildirimleri temizleme: " + ex.Message); }
             list.Children.Clear(); key = null; clearBtn.Visibility = Visibility.Collapsed;
             list.Children.Add(Note("Yeni bildirim yok."));
             loadAt = DateTime.Now;
