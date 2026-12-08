@@ -393,9 +393,16 @@ namespace Kovan
         void UpdateVisibility()
         {
             string mode = S.Str("dockMode", "fixed");
-            // tam ekran uygulama (video, oyun): dock gecici olarak Kenarda gibi davranir (fare kenara gidince gelir)
+            // tam ekran uygulama (video, oyun): dock tamamen gizlenir, fare kenara gitse de gelmez (menu cubugu ve
+            // notch da gizlenir). Yalnizca dock'tan acilmis bir menu / panel / yigin aciksa yerinde kalir.
             bool fs = !ShotMode && groupSel == null && !editMode && KNative.FullscreenFg();
-            if (fs) mode = "peek";
+            if (fs)
+            {
+                hideAt = null;
+                if (menuOpen || stackWin != null || DsPanelOpen()) ShowDock(true);
+                else if (shown) ShowDock(false);
+                return;
+            }
             if (mode == "fixed" || groupSel != null) { ShowDock(true); return; }
             var p = System.Windows.Forms.Cursor.Position;
             double x = p.X / dpi, y = p.Y / dpi;

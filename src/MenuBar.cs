@@ -208,6 +208,23 @@ namespace Kovan
             UpdateStatus();
         }
 
+        // tam ekran uygulama (video, oyun) ondeyken menu cubugu gizlenir (dock ve notch da); cikinca geri gelir.
+        // Ekranin ustunde ayrilan yer (AppBar) kalir: tam ekran pencere zaten butun ekrani kaplar.
+        bool fsHidden;
+        void UpdateFullscreen()
+        {
+            if (!On || ShotMode || Win == null) return;
+            bool fs = KNative.FullscreenFg();
+            if (fs == fsHidden) return;
+            fsHidden = fs;
+            try
+            {
+                if (fs) { HidePanels(); Win.Hide(); }
+                else { Win.ShowActivated = false; Win.Show(); SetPosition(); UpdateApp(); }
+            }
+            catch (Exception ex) { Log.Write("Menu cubugu tam ekran: " + ex.Message); }
+        }
+
         void SetPosition()
         {
             Win.Left = 0; Win.Top = ShotMode ? -30000 : 0;
@@ -217,7 +234,7 @@ namespace Kovan
         void Tick()
         {
             var now = DateTime.Now;
-            if (On && (now - appAt).TotalMilliseconds >= 380) { appAt = now; UpdateApp(); }
+            if (On && (now - appAt).TotalMilliseconds >= 380) { appAt = now; UpdateFullscreen(); if (!fsHidden) UpdateApp(); }
             if (overflowUntil.HasValue) { if (now < overflowUntil.Value) MoveTrayOverflow(); else overflowUntil = null; }
             foreach (var p in Panels()) try { p.FastTick(); p.Follow(); } catch (Exception ex) { Log.Write("Panel: " + ex.Message); }
             CheckMore(now);
