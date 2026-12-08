@@ -20,7 +20,9 @@ $refs = @(
   "$env:WINDIR\System32\WinMetadata\Windows.Foundation.winmd",
   "$env:WINDIR\System32\WinMetadata\Windows.Media.winmd", "$env:WINDIR\System32\WinMetadata\Windows.Storage.winmd",
   # Bluetooth / radyolar ve mobil etkin nokta
-  "$env:WINDIR\System32\WinMetadata\Windows.Devices.winmd", "$env:WINDIR\System32\WinMetadata\Windows.Networking.winmd"
+  "$env:WINDIR\System32\WinMetadata\Windows.Devices.winmd", "$env:WINDIR\System32\WinMetadata\Windows.Networking.winmd",
+  # bildirimler paneli (Windows bildirimlerini okuma / silme)
+  "$env:WINDIR\System32\WinMetadata\Windows.UI.winmd", "$env:WINDIR\System32\WinMetadata\Windows.ApplicationModel.winmd"
 )
 $src = Get-ChildItem (Join-Path $here 'src') -Filter *.cs -Recurse | ForEach-Object { $_.FullName }
 # buyuk XAML'ler (Ayarlar penceresi) ayri dosyada durur ve exe'nin icine gomulur

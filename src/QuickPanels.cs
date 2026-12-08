@@ -35,9 +35,9 @@ namespace Kovan
         public static readonly string[] Keys = { "weather", "bluetooth", "airplane", "nightlight", "focus", "notifications", "access", "captions", "hotspot", "nearby", "cast", "project" };
         public static readonly string[] Names = { "Hava durumu", "Bluetooth", "Uçak modu", "Gece ışığı", "Odaklanma", "Bildirimler", "Erişilebilirlik", "Canlı altyazı", "Mobil etkin nokta", "Yakındaki paylaşım", "Yayınla", "Yansıt" };
         public static readonly int[] Glyphs = { 0x26C5, 0xE702, 0xE709, 0xE708, Focus.GlyphCode, 0xEA8F, 0xE776, 0xE7F0, 0xE704, 0xE72D, 0xEC15, 0xEBC6 };
-        // paneli olmayan oge: tiklayinca dogrudan Windows'un kendi penceresi acilir (bildirimler: bildirim merkezi, Win + N)
-        public static bool Direct(string k) { return k == "notifications"; }
-        public static void InvokeDirect(string k) { if (k == "notifications") Press(VK_LWIN, 0x4E); }
+        // paneli olmayan oge: tiklayinca dogrudan Windows'un kendi penceresi acilir (su an yok; bildirimlerin kendi paneli var)
+        public static bool Direct(string k) { return false; }
+        public static void InvokeDirect(string k) { }
         public static readonly FontFamily SymbolFont = new FontFamily("Segoe UI Symbol");
         public static bool SyncMode;   // test (--shot): arka plan isleri hemen, ayni is parcaciginda
 
@@ -61,6 +61,7 @@ namespace Kovan
                 case "airplane": return new AirplanePanel();
                 case "nightlight": return new NightLightPanel();
                 case "focus": return new FocusPanel();
+                case "notifications": return new NotificationsPanel();
                 case "access": return new AccessPanel();
                 case "captions": return new CaptionsPanel();
                 case "hotspot": return new HotspotPanel();
@@ -989,6 +990,151 @@ namespace Kovan
                 state.Text = Lang.L(on == null ? "Odaklanma durumu okunamadı" : on.Value ? "Odaklanma oturumu açık" : "Odaklanma oturumu kapalı");
                 state.Foreground = on == true ? Ui.Brush(Ui.AccentText()) : Ui.TBrush("#FFFFFFFF");
             });
+        }
+    }
+
+    // ===================================================================== BILDIRIMLER
+    // Windows'un bildirim merkezindeki bildirimler (UserNotificationListener): uygulama, baslik, metin, zaman. Tek tek
+    // (X) ya da hepsi birden silinebilir. Okuma arka planda; panel acikken 3 sn'de bir yenilenir.
+    public class NotificationsPanel : QuickPanel
+    {
+        class Item { public uint Id; public string App, Title, Body; public DateTimeOffset At; }
+        class Snapshot { public bool Denied; public List<Item> Items = new List<Item>(); }
+
+        readonly StackPanel list; readonly ScrollViewer scroll; readonly Border clearBtn; readonly TextBlock dnd;
+        string key = null; DateTime loadAt = DateTime.MinValue; bool loading;
+
+        public NotificationsPanel() : base("Bildirimler", false, "Bildirim ayarları…", "ms-settings:notifications")
+        {
+            var top = Cols("*", "Auto"); top.Margin = new Thickness(0, 0, 0, 4);
+            dnd = Text("", 12, "#AAFFFFFF"); dnd.Margin = new Thickness(4, 0, 4, 0); dnd.VerticalAlignment = VerticalAlignment.Center; dnd.TextWrapping = TextWrapping.Wrap;
+            top.Children.Add(dnd);
+            clearBtn = Button("Tümünü temizle", false, ClearAll); clearBtn.Visibility = Visibility.Collapsed; Grid.SetColumn(clearBtn, 1);
+            top.Children.Add(clearBtn);
+            body.Children.Add(top);
+            list = new StackPanel();
+            scroll = new ScrollViewer { Content = list, MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            body.Children.Add(scroll);
+            body.Children.Add(Row(0xEA8F, "Bildirim merkezini aç", Lang.L("Windows bildirim merkezi") + " · Win + N", false, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));
+            refreshers.Add(() =>
+            {
+                var d = Focus.Dnd();
+                dnd.Text = Lang.L(d == true ? "Rahatsız etmeyin açık: bildirimler susturuluyor" : "Bildirimler açık");
+                dnd.Foreground = d == true ? Ui.Brush(Ui.AccentText()) : Ui.TBrush("#AAFFFFFF");
+                if ((DateTime.Now - loadAt).TotalMilliseconds > 3000) Load();
+            });
+        }
+        protected override void Prepare() { SetStatus(null, null, null); loadAt = DateTime.MinValue; Refresh(); }
+
+        static Windows.UI.Notifications.Management.UserNotificationListener Listener { get { return Windows.UI.Notifications.Management.UserNotificationListener.Current; } }
+
+        void Load()
+        {
+            if (loading) return;
+            loading = true; loadAt = DateTime.Now;
+            Quick.Bg(() =>
+            {
+                var snap = new Snapshot();
+                var l = Listener;
+                if (l.GetAccessStatus() != Windows.UI.Notifications.Management.UserNotificationListenerAccessStatus.Allowed) { snap.Denied = true; return snap; }
+                var all = Quick.Await(l.GetNotificationsAsync(Windows.UI.Notifications.NotificationKinds.Toast), 4000);
+                if (all == null) return snap;
+                foreach (var u in all)
+                {
+                    try
+                    {
+                        var it = new Item { Id = u.Id, At = u.CreationTime, App = "", Title = "", Body = "" };
+                        try { it.App = u.AppInfo.DisplayInfo.DisplayName; } catch { }
+                        var v = u.Notification.Visual;
+                        var b = v.GetBinding(Windows.UI.Notifications.KnownNotificationBindings.ToastGeneric);
+                        if (b == null && v.Bindings.Count > 0) b = v.Bindings[0];
+                        if (b != null)
+                        {
+                            var tx = b.GetTextElements().Select(t => t.Text).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+                            if (tx.Count > 0) it.Title = tx[0];
+                            if (tx.Count > 1) it.Body = string.Join("\n", tx.Skip(1));
+                        }
+                        snap.Items.Add(it);
+                    }
+                    catch { }
+                }
+                snap.Items = snap.Items.OrderByDescending(i => i.At).ToList();
+                return snap;
+            }, res =>
+            {
+                loading = false;
+                var ex = res as Exception; if (ex != null) { Log.Write("Bildirimler: " + ex.Message); SetStatus("Bildirimler okunamadı.", "Bildirim merkezini aç", "ms-actioncenter:"); return; }
+                Render(res as Snapshot);
+            });
+        }
+
+        void Render(Snapshot s)
+        {
+            if (s == null) return;
+            if (s.Denied)
+            {
+                SetStatus("Kovan'ın bildirimleri okumasına izin verilmemiş.", "Gizlilik ayarlarını aç", "ms-settings:privacy-notifications");
+                list.Children.Clear(); key = null; clearBtn.Visibility = Visibility.Collapsed; return;
+            }
+            SetStatus(null, null, null);
+            string k = string.Join(",", s.Items.Select(i => i.Id.ToString())) + "|" + DateTime.Now.ToString("HH:mm");
+            if (k == key) return;   // degismediyse yeniden cizme (zamanlar dakikada bir yenilenir)
+            key = k;
+            list.Children.Clear();
+            clearBtn.Visibility = s.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (s.Items.Count == 0) { list.Children.Add(Note("Yeni bildirim yok.")); return; }
+            foreach (var it in s.Items.Take(30)) list.Children.Add(Card(it));
+        }
+
+        Border Card(Item it)
+        {
+            var card = new Border { Padding = new Thickness(10, 7, 8, 8), Margin = new Thickness(0, 0, 0, 6), CornerRadius = new CornerRadius(9), Background = Ui.TBrush("#14FFFFFF") };
+            var g = new Grid();
+            var sp = new StackPanel();
+            var head = Cols("*", "Auto");
+            var app = Text(string.IsNullOrEmpty(it.App) ? Lang.L("Uygulama") : it.App, 11, "#99FFFFFF", FontWeights.SemiBold); app.TextTrimming = TextTrimming.CharacterEllipsis;
+            head.Children.Add(app);
+            var when = Text(When(it.At), 11, "#77FFFFFF"); when.Margin = new Thickness(8, 0, 22, 0); Grid.SetColumn(when, 1);
+            head.Children.Add(when);
+            sp.Children.Add(head);
+            if (!string.IsNullOrEmpty(it.Title)) { var t = Text(it.Title, 13, "#FFFFFFFF", FontWeights.SemiBold); t.TextWrapping = TextWrapping.Wrap; t.Margin = new Thickness(0, 3, 0, 0); sp.Children.Add(t); }
+            if (!string.IsNullOrEmpty(it.Body)) { var b = Text(it.Body, 12, "#CCFFFFFF"); b.TextWrapping = TextWrapping.Wrap; b.MaxHeight = 50; b.TextTrimming = TextTrimming.CharacterEllipsis; b.Margin = new Thickness(0, 2, 0, 0); sp.Children.Add(b); }
+            g.Children.Add(sp);
+            // X: bu bildirimi sil (uzerine gelince gorunur)
+            var x = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = Ui.TBrush("#33FFFFFF"), Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Hidden, ToolTip = Lang.L("Bu bildirimi sil") };
+            x.Child = Glyph(0xE711, 8);
+            uint id = it.Id;
+            x.MouseLeftButtonUp += (s, e) => { e.Handled = true; Remove(id, card); };
+            g.Children.Add(x);
+            card.MouseEnter += delegate { x.Visibility = Visibility.Visible; card.Background = Ui.TBrush("#22FFFFFF"); };
+            card.MouseLeave += delegate { x.Visibility = Visibility.Hidden; card.Background = Ui.TBrush("#14FFFFFF"); };
+            card.Child = g;
+            return card;
+        }
+
+        static string When(DateTimeOffset at)
+        {
+            var d = DateTime.Now - at.LocalDateTime;
+            if (d.TotalMinutes < 1) return Lang.L("şimdi");
+            if (d.TotalHours < 1) return string.Format(Lang.L("{0} dk"), (int)d.TotalMinutes);
+            if (at.LocalDateTime.Date == DateTime.Today) return at.LocalDateTime.ToString("HH:mm", Lang.Culture);
+            return at.LocalDateTime.ToString("d MMM HH:mm", Lang.Culture);
+        }
+
+        void Remove(uint id, Border card)
+        {
+            try { Listener.RemoveNotification(id); } catch (Exception ex) { Log.Write("Bildirim silme: " + ex.Message); }
+            list.Children.Remove(card); key = null;
+            if (list.Children.Count == 0) { clearBtn.Visibility = Visibility.Collapsed; list.Children.Add(Note("Yeni bildirim yok.")); }
+            loadAt = DateTime.Now;   // hemen yeniden okuma: Windows silmeyi bir an sonra uygular
+        }
+
+        void ClearAll()
+        {
+            try { Listener.ClearNotifications(); } catch (Exception ex) { Log.Write("Bildirimleri temizleme: " + ex.Message); }
+            list.Children.Clear(); key = null; clearBtn.Visibility = Visibility.Collapsed;
+            list.Children.Add(Note("Yeni bildirim yok."));
+            loadAt = DateTime.Now;
         }
     }
 
