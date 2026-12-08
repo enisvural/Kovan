@@ -47,17 +47,13 @@ namespace Kovan
         public static FontFamily FontFor(string k) { return k == "weather" ? SymbolFont : k == "focus" && Focus.Font != null ? Focus.Font : Ui.IconFont; }
         // simge yazisi: odaklanma simgesi Windows Ayarlar'in kendi yazi tipinden gelir (menu cubugu, dock, ayarlar)
         public static void ApplyFont(TextBlock t, string k) { if (t != null && k == "focus" && Focus.Font != null) t.FontFamily = Focus.Font; }
-        // bildirimler simgesi: odaklanma aciksa odaklanma simgesi, degilse zil
-        static FontFamily notifFont;
+        // bildirimler simgesi: odaklanma aciksa F285 (Windows'taki gibi), degilse zil
+        public const int NotifFocusGlyph = 0xF285;
         public static void SyncNotifGlyph(TextBlock t)
         {
             if (t == null) return;
-            bool focus = State("notifications") == 2;
-            if (!focus && notifFont == null) notifFont = t.FontFamily;
-            string want = ((char)(focus ? Focus.GlyphCode : Glyph("notifications"))).ToString();
+            string want = ((char)(State("notifications") == 2 ? NotifFocusGlyph : Glyph("notifications"))).ToString();
             if (t.Text != want) t.Text = want;
-            var f = focus && Focus.Font != null ? Focus.Font : notifFont;
-            if (f != null && !Equals(t.FontFamily, f)) t.FontFamily = f;
         }
         public static string SettingKey(string k) { return "mb" + char.ToUpper(k[0]) + k.Substring(1); }
         // ilk kurulumda hava durumu ve Bluetooth gorunur, digerleri ayarlardan acilir
@@ -1028,9 +1024,22 @@ namespace Kovan
             list = new StackPanel();
             scroll = new ScrollViewer { Content = list, MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             body.Children.Add(scroll);
+            // odaklanma (Windows bildirim merkezindeki gibi): durum ve baslat / bitir. Windows oturumu uygulamalarin
+            // baslatmasina izin vermiyor; dugme bildirim merkezini acar, oradaki Odaklan dugmesiyle baslar.
+            var focusBox = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            body.Children.Add(focusBox);
+            int focusSt = -2;
             body.Children.Add(Row(0xEA8F, "Bildirim merkezini aç", Lang.L("Windows bildirim merkezi") + " · Win + N", false, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));
             refreshers.Add(() =>
             {
+                var fa = Focus.Active(); int fs = fa == null ? -1 : fa.Value ? 1 : 0;
+                if (fs != focusSt)
+                {
+                    focusSt = fs; focusBox.Children.Clear();
+                    string sub = Lang.L(fs == 1 ? "Açık · bitirmek için tıklayın" : fs == 0 ? "Kapalı · başlatmak için tıklayın" : "Durum okunamadı");
+                    focusBox.Children.Add(Row(Quick.NotifFocusGlyph, "Odaklanma", sub, fs == 1, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));
+                    focusBox.Children.Add(Row(0xE823, "Saat uygulamasında odaklanma", Lang.L("Süre, molalar ve günlük hedef"), false, () => { Win.Hide(); Open("ms-clock:"); }));
+                }
                 var d = Focus.Dnd();
                 dnd.Text = Lang.L(d == true ? "Rahatsız etmeyin açık: bildirimler susturuluyor" : "Bildirimler açık");
                 dnd.Foreground = d == true ? Ui.Brush(Ui.AccentText()) : Ui.TBrush("#AAFFFFFF");
