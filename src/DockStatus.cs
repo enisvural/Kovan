@@ -463,7 +463,7 @@ namespace Kovan
                     var w0 = Weather.Cur; dsWeather.Set(w0 != null ? w0.Code : -1, w0 == null || w0.IsDay);
                     it.Child = dsWeather;
                 }
-                else { var g = Ui.Glyph(gl, 16, fg); it.Child = g; dsGlyphs[k] = g; }
+                else { var g = Ui.Glyph(gl, 16, fg); Quick.ApplyFont(g, k); it.Child = g; dsGlyphs[k] = g; }
             }
             if (k == "shelf")
             {

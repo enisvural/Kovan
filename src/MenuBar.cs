@@ -103,7 +103,7 @@ namespace Kovan
             foreach (var k in Quick.Keys)
             {
                 var qi = qItems[k] = Item(k, Quick.Name(k));
-                if (k != "weather") { var qg = qGlyphs[k] = Glyph(Quick.Glyph(k), 16); Panel(qi).Children.Add(qg); }
+                if (k != "weather") { var qg = qGlyphs[k] = Glyph(Quick.Glyph(k), 16); Quick.ApplyFont(qg, k); Panel(qi).Children.Add(qg); }
                 else
                 {
                     // hava durumu: diger simgelerle ayni ince cizgi stilinde vektor simge (gece ay, gunduz gunes ...)

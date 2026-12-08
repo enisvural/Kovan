@@ -514,7 +514,7 @@ namespace Kovan
                 var eye = EyeButton(k); Grid.SetColumn(eye, 2);
                 FrameworkElement ic;
                 if (k == "weather") { var wi = new WeatherIcon(15); wi.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, Ui.Brush(Ui.ThemeColor("#FFFFFFFF"))); ic = wi; }
-                else ic = Ui.Glyph(sys ? DsRowGlyphs[Array.IndexOf(Dock.DsKeys, k)] : Quick.Glyph(k), 15, Ui.ThemeColor("#FFFFFFFF"));
+                else { var tg = Ui.Glyph(sys ? DsRowGlyphs[Array.IndexOf(Dock.DsKeys, k)] : Quick.Glyph(k), 15, Ui.ThemeColor("#FFFFFFFF")); Quick.ApplyFont(tg, k); ic = tg; }
                 ic.HorizontalAlignment = HorizontalAlignment.Left; ic.VerticalAlignment = VerticalAlignment.Center; ic.Margin = new Thickness(4, 0, 0, 0);
                 var tx = new TextBlock { Text = Lang.L(sys ? Dock.DsName(k) : Quick.Name(k)), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, Background = Brushes.Transparent }; Grid.SetColumn(tx, 1);
                 var gr = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Cursor = Cursors.SizeNS, ToolTip = "Sürükleyerek sırala", Margin = new Thickness(0, 0, -4, 0) };

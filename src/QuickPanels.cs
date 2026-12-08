@@ -32,16 +32,18 @@ namespace Kovan
     // ===================================================================== ortak: anahtarlar, durum, arka plan isleri
     public static class Quick
     {
-        public static readonly string[] Keys = { "weather", "bluetooth", "airplane", "nightlight", "access", "captions", "hotspot", "nearby", "cast", "project" };
-        public static readonly string[] Names = { "Hava durumu", "Bluetooth", "Uçak modu", "Gece ışığı", "Erişilebilirlik", "Canlı altyazı", "Mobil etkin nokta", "Yakındaki paylaşım", "Yayınla", "Yansıt" };
-        public static readonly int[] Glyphs = { 0x26C5, 0xE702, 0xE709, 0xE708, 0xE776, 0xE7F0, 0xE704, 0xE72D, 0xEC15, 0xEBC6 };
+        public static readonly string[] Keys = { "weather", "bluetooth", "airplane", "nightlight", "focus", "access", "captions", "hotspot", "nearby", "cast", "project" };
+        public static readonly string[] Names = { "Hava durumu", "Bluetooth", "Uçak modu", "Gece ışığı", "Odaklanma", "Erişilebilirlik", "Canlı altyazı", "Mobil etkin nokta", "Yakındaki paylaşım", "Yayınla", "Yansıt" };
+        public static readonly int[] Glyphs = { 0x26C5, 0xE702, 0xE709, 0xE708, Focus.GlyphCode, 0xE776, 0xE7F0, 0xE704, 0xE72D, 0xEC15, 0xEBC6 };
         public static readonly FontFamily SymbolFont = new FontFamily("Segoe UI Symbol");
         public static bool SyncMode;   // test (--shot): arka plan isleri hemen, ayni is parcaciginda
 
         public static bool Is(string k) { return Array.IndexOf(Keys, k) >= 0; }
         public static string Name(string k) { int i = Array.IndexOf(Keys, k); return i < 0 ? k : Names[i]; }
         public static int Glyph(string k) { int i = Array.IndexOf(Keys, k); return i < 0 ? 0xE712 : Glyphs[i]; }
-        public static FontFamily FontFor(string k) { return k == "weather" ? SymbolFont : Ui.IconFont; }
+        public static FontFamily FontFor(string k) { return k == "weather" ? SymbolFont : k == "focus" && Focus.Font != null ? Focus.Font : Ui.IconFont; }
+        // simge yazisi: odaklanma simgesi Windows Ayarlar'in kendi yazi tipinden gelir (menu cubugu, dock, ayarlar)
+        public static void ApplyFont(TextBlock t, string k) { if (t != null && k == "focus" && Focus.Font != null) t.FontFamily = Focus.Font; }
         public static string SettingKey(string k) { return "mb" + char.ToUpper(k[0]) + k.Substring(1); }
         // ilk kurulumda hava durumu ve Bluetooth gorunur, digerleri ayarlardan acilir
         public static bool DefaultOn(string k) { return k == "weather" || k == "bluetooth"; }
@@ -55,6 +57,7 @@ namespace Kovan
                 case "bluetooth": return new BluetoothPanel();
                 case "airplane": return new AirplanePanel();
                 case "nightlight": return new NightLightPanel();
+                case "focus": return new FocusPanel();
                 case "access": return new AccessPanel();
                 case "captions": return new CaptionsPanel();
                 case "hotspot": return new HotspotPanel();
@@ -113,6 +116,7 @@ namespace Kovan
                             case "bluetooth": { var on = RadioOn(RadioKind.Bluetooth); r[k] = on == null ? 0 : on.Value ? 0 : -1; break; }
                             case "airplane": { var on = Airplane.Get(); r[k] = on == true ? 1 : 0; break; }
                             case "nightlight": r[k] = NightLight.Get() == true ? 1 : 0; break;
+                            case "focus": r[k] = Focus.Active() == true ? 1 : 0; break;
                             case "captions": r[k] = Running("LiveCaptions") ? 1 : 0; break;
                             case "hotspot": r[k] = Hotspot.On() ? 1 : 0; break;
                             case "nearby": r[k] = Nearby.Get() == 0 ? -1 : 0; break;
@@ -898,6 +902,68 @@ namespace Kovan
             bool want = NightLight.Get() != true;
             if (!NightLight.Set(want)) SetStatus("Gece ışığı buradan değiştirilemedi.", "Windows ayarlarını aç", "ms-settings:nightlight");
             Refresh(); RefreshSoon();
+        }
+    }
+
+    // ===================================================================== ODAKLANMA
+    // Windows'un odaklanma oturumu (Saat uygulamasi / bildirim merkezi). Durum FocusSessionManager ile okunur; baslatma
+    // ve bitirme bu arayuzde yalnizca Microsoft'un izin verdigi uygulamalara acik (Limited Access Feature), bu yuzden
+    // Windows'un kendi dugmesine (bildirim merkezi: Win + N) ya da Saat uygulamasina yonlendirilir.
+    public static class Focus
+    {
+        static readonly string FontDir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"SystemResources\Windows.UI.SettingsAppThreshold\SystemSettings\Assets\Fonts");
+        public static readonly FontFamily Font = LoadFont();
+        // Ayarlar'daki odaklanma simgesi (kesikli daire icinde saat); yazi tipi yoksa Segoe Fluent'ten saat simgesi
+        public static readonly int GlyphCode = Font != null ? 0xE5C4 : 0xE823;
+        static FontFamily LoadFont()
+        {
+            try
+            {
+                if (!System.IO.File.Exists(System.IO.Path.Combine(FontDir, "SettingsIcons.ttf"))) return null;
+                return new FontFamily(new Uri(FontDir + "\\"), "./#Settings Fluent Icons");
+            }
+            catch { return null; }
+        }
+        // Arayuz calisma aninda aranir (derleme Windows 10'da da bozulmasin: oradaki Windows.UI.winmd'de bu tur yok)
+        static bool unsupported; static int fails; static object mgr; static System.Reflection.PropertyInfo activeProp;
+        // true: oturum acik, false: kapali, null: okunamadi (Windows 10 ya da eski Windows 11)
+        public static bool? Active()
+        {
+            if (unsupported) return null;
+            try
+            {
+                if (mgr == null)
+                {
+                    var t = Type.GetType("Windows.UI.Shell.FocusSessionManager, Windows.UI, ContentType=WindowsRuntime");
+                    if (t == null) { unsupported = true; return null; }
+                    var sup = t.GetProperty("IsSupported", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                    if (sup == null || !(bool)sup.GetValue(null, null)) { unsupported = true; return null; }
+                    mgr = t.GetMethod("GetDefault", Type.EmptyTypes).Invoke(null, null);
+                    activeProp = t.GetProperty("IsFocusActive");
+                    if (mgr == null || activeProp == null) { unsupported = true; return null; }
+                }
+                return (bool)activeProp.GetValue(mgr, null);
+            }
+            catch (Exception ex) { mgr = null; if (++fails >= 3) unsupported = true; Log.Write("Odaklanma: " + ex.Message); return null; }
+        }
+    }
+
+    public class FocusPanel : QuickPanel
+    {
+        TextBlock state;
+        public FocusPanel() : base("Odaklanma", false, "Bildirim ayarları…", "ms-settings:notifications")
+        {
+            body.Children.Add(Note("Odaklanma oturumu süresince bildirimler susturulur ve görev çubuğundaki rozetler gizlenir."));
+            state = Text("", 13, "#FFFFFFFF", FontWeights.SemiBold); state.Margin = new Thickness(4, 0, 4, 8);
+            body.Children.Add(state);
+            body.Children.Add(Row(0xE7E7, "Odaklanmayı başlat ya da bitir", Lang.L("Bildirim merkezi") + " · Win + N", false, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));
+            body.Children.Add(Row(0xE823, "Saat uygulamasında odaklanma", Lang.L("Süre, molalar ve günlük hedef"), false, () => { Win.Hide(); Open("ms-clock:"); }));
+            refreshers.Add(() =>
+            {
+                var on = Focus.Active();
+                state.Text = Lang.L(on == null ? "Odaklanma durumu okunamadı" : on.Value ? "Odaklanma oturumu açık" : "Odaklanma oturumu kapalı");
+                state.Foreground = on == true ? Ui.Brush(Ui.AccentText()) : Ui.TBrush("#FFFFFFFF");
+            });
         }
     }
 
