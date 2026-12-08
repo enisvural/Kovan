@@ -233,7 +233,7 @@ namespace Kovan
             it.MouseLeftButtonUp += (s, e) =>
             {
                 e.Handled = true; if (groupSel != null || editMode || DsEdit) return;
-                if (dsMoreDownHadPanel || DsHiddenPanelOpen()) { dsMoreDownHadPanel = false; CloseDsHiddenPanel(); return; }
+                if (dsMoreDownHadPanel || DsHiddenPanelOpen()) { dsMoreDownHadPanel = false; CloseDsHiddenPanel(); HideDsPop(); return; }
                 SetDsMore(!dsMoreOpen);
             };
             it.MouseRightButtonUp += (s, e) => { e.Handled = true; };
@@ -289,7 +289,7 @@ namespace Kovan
 
         // gizli ogeler paneli (sistem tepsisi gibi): okun ustunde (ust dock'ta altinda, yan dock'ta yaninda) kucuk bir
         // pencerede gozu kapali ogelerin karolari. Ogeye tiklayinca paneli okun yerinde acilir, bu pencere kapanir.
-        Window dsPop; Border dsPopBox; StackPanel dsPopSp; bool dsBuildingPop, dsMoreDownHadPanel;
+        Window dsPop; Border dsPopBox; StackPanel dsPopSp; bool dsBuildingPop, dsMoreDownHadPanel, dsPlacingPop;
         string dsPopOpenKey;   // gizli ogeler panelinden acilan son oge (paneli okun yerinde)
         DateTime dsPopOpenAt;   // (tepsi paneli gibi gec acilan paneller: acilana kadar da acik sayilir)
         bool DsHiddenPanelOpen() { return dsPopOpenKey != null && (DsOpen(dsPopOpenKey) || (DateTime.Now - dsPopOpenAt).TotalMilliseconds < 1200); }
@@ -353,7 +353,9 @@ namespace Kovan
                 dsPop.Left = -10000; dsPop.Top = -10000;
                 dsPop.Show(); dsPop.UpdateLayout();
                 double x, y;
-                if (!PlaceBox(dsMore, dsPopBox.ActualWidth, dsPopBox.ActualHeight, out x, out y)) { HideDsPop(); return; }
+                dsPlacingPop = true; bool placed;
+                try { placed = PlaceBox(dsMore, dsPopBox.ActualWidth, dsPopBox.ActualHeight, out x, out y); } finally { dsPlacingPop = false; }
+                if (!placed) { HideDsPop(); return; }
                 dsPop.Left = x - 10; dsPop.Top = y - 10;
                 PanelGlass(dsPopBox);
                 Ui.OpenAnim(dsPopBox, edge);
@@ -389,7 +391,7 @@ namespace Kovan
         {
             if (!dsMoreOpen) return;
             if (DsEdit || dsMore == null || dsPop == null || !dsPop.IsVisible) { HideDsPop(); return; }
-            bool over = dsMore.IsMouseOver || dsPop.IsMouseOver;
+            bool over = dsMore.IsMouseOver || dsPop.IsMouseOver || DsHiddenPanelOpen();   // panel kapanana kadar acik
             if (over) dsMoreOverAt = now;
             else if ((now - dsMoreOverAt).TotalMilliseconds > 900) HideDsPop();
         }
@@ -484,11 +486,20 @@ namespace Kovan
             };
             it.MouseLeftButtonDown += (s, e) => { e.Handled = true; };
             // gizli ogeler panelindeki karo: paneli okun yerinde acilir (bu pencere kapanir)
-            bool inPop = dsBuildingPop;
+            bool inPop = dsBuildingPop, popDownHad = false;
+            if (inPop) it.PreviewMouseLeftButtonDown += (s, e) => { popDownHad = dsPopOpenKey == k && DsOpen(k); };
             it.MouseLeftButtonUp += (s, e) =>
             {
                 e.Handled = true; if (groupSel != null || editMode || DsEdit) return;
-                if (inPop) { var anchor = dsMore; HideDsPop(); if (anchor != null) { dsPopOpenKey = k; dsPopOpenAt = DateTime.Now; InvokeDs(k, anchor); } return; }
+                if (inPop)
+                {
+                    // gizli ogeler paneli, acilan panel kapanana kadar acik kalir; panel onun ustunde (karonun hizasinda) acilir.
+                    // Ayni karoya tekrar tiklamak paneli kapatir (disari tiklamayla zaten kapanmis olsa da yeniden acmaz)
+                    bool had = popDownHad || DsOpen(k); popDownHad = false;
+                    if (had) { if (DsOpen(k)) CloseDsHiddenPanel(); else dsPopOpenKey = null; dsMoreOverAt = DateTime.Now; return; }
+                    if (dsMore != null) { dsPopOpenKey = k; dsPopOpenAt = DateTime.Now; InvokeDs(k, dsMore); }
+                    return;
+                }
                 InvokeDs(k, it);
             };
             it.MouseRightButtonUp += (s, e) => { e.Handled = true; if (groupSel == null && !editMode && !inPop) ShowMenu(it); };
@@ -545,7 +556,9 @@ namespace Kovan
                     var el = DsEl(want[i]);
                     if (sp.Children.IndexOf(el) != i) { sp.Children.Remove(el); sp.Children.Insert(i, el); }
                 }
-                if (dsMoreOpen) HideDsPop();   // gizli ogeler degismis olabilir: panel bir sonraki acilista yeniden kurulur
+                // gizli ogeler degistiyse panel kapanir (bir sonraki acilista yeniden kurulur); degismediyse acik kalir
+                // (menu cubugu durum degisince sik sik buraya gelir: acik bir gizli oge paneli kapanmasin)
+                if (dsMoreOpen && !DsHiddenKeys().SequenceEqual(dsPopKeys)) HideDsPop();
             }
             catch (Exception ex) { Log.Write("Dock karo sirasi: " + ex.Message); Update(true); }
         }
@@ -687,6 +700,32 @@ namespace Kovan
             Rect t = anchor.TransformToAncestor(Win).TransformBounds(new Rect(0, 0, anchor.ActualWidth, anchor.ActualHeight));
             Rect r = bar.TransformToAncestor(Win).TransformBounds(new Rect(0, 0, bar.ActualWidth, bar.ActualHeight));
             double ox = Win.Left, oy = Win.Top, gap = 12;
+            // gizli ogeler panelinden acilan panel: gizli ogeler panelinin disinda, tiklanan karonun hizasinda
+            if (!dsPlacingPop && anchor == dsMore && dsMoreOpen && dsPopOpenKey != null && dsPop != null && dsPop.IsVisible && dsPopBox != null)
+            {
+                try
+                {
+                    Border pt;
+                    if (dsTiles.TryGetValue(dsPopOpenKey, out pt) && pt.Parent == dsPopSp)
+                    {
+                        Rect b = dsPopBox.TransformToAncestor(dsPop).TransformBounds(new Rect(0, 0, dsPopBox.ActualWidth, dsPopBox.ActualHeight));
+                        Rect pr = pt.TransformToAncestor(dsPop).TransformBounds(new Rect(0, 0, pt.ActualWidth, pt.ActualHeight));
+                        double px = dsPop.Left, py = dsPop.Top, g2 = 8;
+                        double pcx = px + pr.X + pr.Width / 2, pcy = py + pr.Y + pr.Height / 2;
+                        switch (edge)
+                        {
+                            case "left": x = px + b.Right + g2; y = pcy - bh / 2; break;
+                            case "right": x = px + b.Left - g2 - bw; y = pcy - bh / 2; break;
+                            case "top": x = pcx - bw / 2; y = py + b.Bottom + g2; break;
+                            default: x = pcx - bw / 2; y = py + b.Top - g2 - bh; break;
+                        }
+                        double sw0 = SystemParameters.PrimaryScreenWidth, sh0 = SystemParameters.PrimaryScreenHeight;
+                        x = Math.Max(4, Math.Min(x, sw0 - bw - 4)); y = Math.Max(4, Math.Min(y, sh0 - bh - 4));
+                        return true;
+                    }
+                }
+                catch { }
+            }
             double cx = ox + t.X + t.Width / 2, cy = oy + t.Y + t.Height / 2;
             switch (edge)
             {

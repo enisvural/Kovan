@@ -550,7 +550,10 @@ namespace Kovan
         void CheckMore(DateTime now)
         {
             if (!moreOpen || moreItem == null || ExtrasEdit) return;
-            bool over = moreItem.IsMouseOver || CollapsedEls().Any(b => b.IsMouseOver) || Panels().Any(p => p.IsOpen);
+            // notch ozelliklerinin (medya, durum, zamanlayici, raf) panelleri notch penceresinde acilir: onlar da sayilir
+            bool notchOpen = false;
+            if (App.NotchUi != null) for (int i = 0; i < ExtraTags.Length && !notchOpen; i++) notchOpen = App.NotchUi.PanelOpen(i);
+            bool over = moreItem.IsMouseOver || CollapsedEls().Any(b => b.IsMouseOver) || Panels().Any(p => p.IsOpen) || notchOpen;
             if (over) moreOverAt = now;
             else if ((now - moreOverAt).TotalMilliseconds > 900) SetMore(false);
         }

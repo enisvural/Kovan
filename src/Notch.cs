@@ -638,11 +638,12 @@ namespace Kovan
         void BuildMedia()
         {
             // kapsul dugmeler: 5 sn geri, oynat / duraklat, 5 sn ileri
-            backBtn = CapsuleButton(0xE7A7, true, "#1FFFFFFF", "5 sn geri", () => Media.Seek(-5, false));
+            // 5 sn simgesi: E97A (sola donen ok); ileri icin aynasi
+            backBtn = CapsuleButton(0xE97A, -1, "#1FFFFFFF", "5 sn geri", () => Media.Seek(-5, false));
             mControls.Children.Add(backBtn);
-            playBtn = CapsuleButton(0xE768, false, "accent", "Oynat / Duraklat", () => Media.Control("play"));
+            playBtn = CapsuleButton(0xE768, 0, "accent", "Oynat / Duraklat", () => Media.Control("play"));
             mControls.Children.Add(playBtn);
-            fwdBtn = CapsuleButton(0xE7A6, true, "#1FFFFFFF", "5 sn ileri", () => Media.Seek(5, false));
+            fwdBtn = CapsuleButton(0xE97A, 1, "#1FFFFFFF", "5 sn ileri", () => Media.Seek(5, false));
             mControls.Children.Add(fwdBtn);
             // ilerleme cubugu: tikla ya da surukle, birakinca o konuma gider
             var prog = (Grid)E["MProg"];
@@ -677,17 +678,18 @@ namespace Kovan
         }
 
         Border backBtn, fwdBtn; bool progDrag, showRemain; DateTime progAt = DateTime.MinValue;
-        // kapsul (yatay yuvarlak) dugme; skip: simgenin yaninda "5" yazar (geri: simge solda, ileri: sagda)
-        Border CapsuleButton(int glyph, bool skip, string bg, string tip, Action act)
+        // kapsul (yatay yuvarlak) dugme; skip -1 / 1: simgenin yaninda "5" yazar (geri: simge solda, ileri: sagda ve aynalanmis)
+        Border CapsuleButton(int glyph, int skip, string bg, string tip, Action act)
         {
             bool acc = bg == "accent";
             var b = new Border { Width = 50, Height = 28, CornerRadius = new CornerRadius(14), Background = acc ? AccentB() : NB(bg), Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 6, 0), ToolTip = tip, VerticalAlignment = VerticalAlignment.Center };
             var g = acc ? Ui.Glyph(glyph, 12, "#FF111111") : NGlyph(glyph, 12);
-            if (skip)
+            if (skip != 0)
             {
                 var sp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 var n = NText("5", 11.5, "#FFFFFFFF", FontWeights.SemiBold); n.VerticalAlignment = VerticalAlignment.Center;
-                bool fwd = glyph == 0xE7A6;
+                bool fwd = skip > 0;
+                if (fwd) { g.RenderTransformOrigin = new Point(0.5, 0.5); g.RenderTransform = new ScaleTransform(-1, 1); }
                 g.Margin = fwd ? new Thickness(4, 0, 0, 0) : new Thickness(0, 0, 4, 0);
                 if (fwd) { sp.Children.Add(n); sp.Children.Add(g); } else { sp.Children.Add(g); sp.Children.Add(n); }
                 b.Child = sp;
