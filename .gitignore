@@ -1,0 +1,16 @@
+# Kullaniciya ozel dosyalar: Kovan bunlari ilk calismada kendisi olusturur. Paylasilmamali.
+settings.json
+settings.undo.json
+settings.window.txt
+user-defaults.json
+reopen-settings.txt
+shelf.dat
+shelf.json
+kovan.log
+kovan.old.log
+
+# derleme ciktisi (Start-Kovan.vbs / build.ps1 olusturur)
+bin/
+
+# test ve olcum resimleri (--shot, --tick-bench)
+*.png

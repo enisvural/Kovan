@@ -1,0 +1,573 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kovan Ayarları" Width="1000" Height="600" MinWidth="720" MinHeight="420" WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
+        Background="#FF161618" Foreground="White" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#FF2E2E34"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Padding" Value="16,7"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.82"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.35"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- acik/kapali ayarlar: macOS / Windows 11 tarzi anahtar -->
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Margin" Value="0,6"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <!-- yazi solda, anahtar sagda (macOS / Windows 11 ayar satiri gibi) -->
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+              <ContentPresenter Grid.Column="0" Margin="0,0,16,0" VerticalAlignment="Center"/>
+              <Border x:Name="Track" Grid.Column="1" Width="38" Height="22" CornerRadius="11" Background="#33FFFFFF" VerticalAlignment="Center">
+                <Ellipse x:Name="Knob" Width="16" Height="16" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0">
+                  <Ellipse.Effect><DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.25" Color="Black"/></Ellipse.Effect>
+                </Ellipse>
+              </Border>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Track" Property="Background" Value="#F5B83D"/>
+                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="Knob" Property="Margin" Value="0,0,3,0"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="#88FFFFFF"/><Setter TargetName="Track" Property="BorderThickness" Value="1"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- secenekler: yuvarlak, secilince vurgu renginde dolu -->
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="White"/><Setter Property="Margin" Value="0,5"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <!-- halka ve nokta ayni merkezli geometri: yerlesim yuvarlamasi noktayi kaydiramaz -->
+              <Canvas Width="18" Height="18" VerticalAlignment="Center" SnapsToDevicePixels="False">
+                <Path x:Name="Ring" Stroke="#66FFFFFF" StrokeThickness="1.5" Fill="Transparent"><Path.Data><EllipseGeometry Center="9,9" RadiusX="8.25" RadiusY="8.25"/></Path.Data></Path>
+                <Path x:Name="Dot" Fill="White" Visibility="Collapsed"><Path.Data><EllipseGeometry Center="9,9" RadiusX="3.5" RadiusY="3.5"/></Path.Data></Path>
+              </Canvas>
+              <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Ring" Property="Fill" Value="#F5B83D"/><Setter TargetName="Ring" Property="Stroke" Value="#F5B83D"/>
+                <Setter TargetName="Dot" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="StrokeThickness" Value="2"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- kaydirici: ince iz, dolu kisim vurgu renginde, yuvarlak beyaz tutamac -->
+    <Style x:Key="SlFill" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/><Setter Property="OverridesDefaultStyle" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"><Border Height="4" CornerRadius="2" Background="#F5B83D" VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="SlEmpty" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/><Setter Property="OverridesDefaultStyle" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="SlThumb" TargetType="Thumb">
+      <Setter Property="OverridesDefaultStyle" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
+        <Ellipse x:Name="E" Width="18" Height="18" Fill="White" Stroke="#22000000" StrokeThickness="1">
+          <Ellipse.Effect><DropShadowEffect BlurRadius="5" ShadowDepth="1" Opacity="0.3" Color="Black"/></Ellipse.Effect>
+        </Ellipse>
+        <ControlTemplate.Triggers><Trigger Property="IsDragging" Value="True"><Setter TargetName="E" Property="Width" Value="20"/><Setter TargetName="E" Property="Height" Value="20"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="Slider">
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <!-- yumusak: adimlara yapismaz, ize tiklayinca tutamac oraya gelir ve suruklemeye devam edilebilir -->
+      <Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="SmallChange" Value="1"/><Setter Property="LargeChange" Value="5"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+        <Grid Height="24">
+          <Border Height="4" CornerRadius="2" Background="#33FFFFFF" VerticalAlignment="Center"/>
+          <Track x:Name="PART_Track">
+            <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource SlFill}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource SlEmpty}" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+            <Track.Thumb><Thumb Style="{StaticResource SlThumb}"/></Track.Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#FF26262B"/><Setter Property="Foreground" Value="White"/>
+      <Setter Property="BorderBrush" Value="#44FFFFFF"/><Setter Property="Padding" Value="6,4"/><Setter Property="CaretBrush" Value="White"/>
+    </Style>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,4"/>
+    </Style>
+    <Style x:Key="Head" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="ACCENTTXT"/><Setter Property="Margin" Value="0,22,0,8"/>
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11.5"/><Setter Property="Foreground" Value="#88FFFFFF"/><Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="28,0,0,4"/>
+    </Style>
+    <Style x:Key="HintSw" TargetType="TextBlock" BasedOn="{StaticResource Hint}"><Setter Property="Margin" Value="0,0,60,4"/></Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="210"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+    <!-- SOL: sekmeler -->
+    <Border Background="#FF1E1E22" BorderBrush="#1AFFFFFF" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14,18,14,18">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="4,0,0,18">
+          <Border Width="32" Height="32" CornerRadius="9" Background="#F5B83D" VerticalAlignment="Center">
+            <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE713;" FontSize="16" Foreground="#FF111111" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Kovan" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock Text="Ayarlar" FontSize="11.5" Foreground="#88FFFFFF"/>
+          </StackPanel>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="11" Foreground="#66FFFFFF" Margin="4,0,0,0"
+                   Text="Değişiklikler hemen uygulanır. Vazgeç, pencere açıldığındaki ayarlara geri döner."/>
+        <StackPanel x:Name="TabList"/>
+      </DockPanel>
+    </Border>
+
+    <!-- SAG: secili sekmenin ayarlari + alt dugmeler -->
+    <DockPanel Grid.Column="1" Margin="26,20,22,18">
+      <Border DockPanel.Dock="Bottom" BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,10,0,0">
+        <Grid>
+          <TextBlock x:Name="SetNote" VerticalAlignment="Center" FontSize="11.5" Foreground="ACCENTTXT" TextWrapping="Wrap" Margin="0,0,180,0"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="BtnRevert" Content="Vazgeç"/>
+            <Button x:Name="BtnClose" Content="Kapat" Background="#F5B83D" Foreground="#FF111111" FontWeight="SemiBold" Margin="0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <ScrollViewer x:Name="SetScroll" VerticalScrollBarVisibility="Auto">
+        <Grid Margin="0,0,10,0">
+
+          <!-- MENU CUBUGU (notch ayarlari da burada) -->
+          <StackPanel x:Name="PgMenu">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Menü Çubuğu"/>
+            <TextBlock Style="{StaticResource Head}" Text="GENEL"/>
+            <CheckBox x:Name="ChkMenuBar" Content="Ekranın üstünde macOS tarzı menü çubuğunu göster"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Solda etkin uygulamanın adı; sağda sistem tepsisi, Wi-Fi, ses, pil ve saat. Simgelere tıklayınca Kovan'ın panelleri açılır. Yazı ve simge rengi arkadaki duvar kağıdına göre değişir."/>
+            <TextBlock Style="{StaticResource Head}" Text="YÜKSEKLİK"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Alçak" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Slider x:Name="MenuSize" Grid.Column="1" Minimum="80" Maximum="150" TickFrequency="5" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="Yüksek" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock x:Name="MenuSizeText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Menü çubuğu yükseldikçe yazılar ve simgeler de orantılı olarak büyür; notch aynı boyda kalır."/>
+            <TextBlock Style="{StaticResource Head}" Text="ARKA PLAN"/>
+            <CheckBox x:Name="ChkMenuBg" Content="Menü çubuğuna siyah arka plan ekle"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Menü çubuğu boyunca siyah bir şerit çizilir; koyuluğunu aşağıdaki kaydırıcıyla ayarlayabilirsin. Kapalıyken menü çubuğu saydamdır ve duvar kağıdının üstünde durur."/>
+            <StackPanel x:Name="MenuBgOpts">
+              <Grid Margin="0,8,0,0">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Saydam" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Slider x:Name="MenuBgAmt" Grid.Column="1" Minimum="10" Maximum="100" TickFrequency="5" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="Tam siyah" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                <TextBlock x:Name="MenuBgAmtText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Arka planın koyuluğu. Saydamlaştıkça duvar kağıdı görünür; yazı rengi arkadaki zemine göre beyaz ya da koyu olur."/>
+              </Grid>
+              <CheckBox x:Name="ChkMenuBlur" Margin="0,10,0,0" Content="Arka planı bulanıklaştır"/>
+              <TextBlock Style="{StaticResource HintSw}" Text="Menü çubuğunun arkasındaki duvar kağıdı buzlu cam gibi bulanık görünür; koyuluk bunun üstüne uygulanır. Sistem → Performans'taki buzlu cam efekti kapalıysa çalışmaz."/>
+              <Grid x:Name="MenuBlurRow" Margin="0,8,0,0">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                <TextBlock Text="Az" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <Slider x:Name="MenuBlurAmt" Grid.Column="1" Minimum="10" Maximum="100" TickFrequency="5" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="Çok" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                <TextBlock x:Name="MenuBlurAmtText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Bulanıklık miktarı. Az olunca duvar kağıdının ayrıntıları seçilir, çok olunca yalnızca renkleri kalır."/>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- NOTCH (notch kapaliyken menu cubugunda duran ozellik simgeleri de burada) -->
+          <StackPanel x:Name="PgNotch" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Notch ve Araçlar"/>
+            <TextBlock Style="{StaticResource Head}" Text="GENEL"/>
+            <CheckBox x:Name="ChkNotch" Content="Ekranın üst ortasında notch'u göster"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Tam siyah, gölgesiz. Üzerine gelince açılır: medya, durum, takvim/zamanlayıcı ve raf."/>
+            <!-- notch kapaliyken stil secenekleri akordeon gibi kapanir -->
+            <Border x:Name="NotchStylesWrap" ClipToBounds="True">
+              <StackPanel x:Name="NotchStyles" Margin="0,6,0,0">
+                <RadioButton x:Name="RbStyleIsland" GroupName="NotchStyle" Content="Kapsül (yeni macOS görünümü)"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Menü çubuğunun ortasında yüzen yuvarlak siyah kapsül."/>
+                <RadioButton x:Name="RbStyleNotch" GroupName="NotchStyle" Content="MacBook Pro çentiği"/>
+                <TextBlock Style="{StaticResource Hint}" Text="Ekranın üst kenarına yapışık, alt köşeleri yuvarlak çentik."/>
+              </StackPanel>
+            </Border>
+            <CheckBox x:Name="ChkNotchMenuBar" Content="Menü çubuğunu göster" Margin="0,10,0,0"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Menü Çubuğu sekmesindeki anahtarın kısayolu. Notch kapalıyken özellik simgeleri menü çubuğu açıksa menü çubuğunda, kapalıysa dock'ta durur."/>
+            <!-- ARACLAR: notch araclari ve menu araclari -->
+            <TextBlock Style="{StaticResource Head}" Text="ARAÇLAR"/>
+            <TextBlock Text="Medya, durum, zamanlayıcı ve raf notch açıkken notch'tan açılır (bu yüzden listede soluk görünür); notch kapalıyken menü çubuğunda, o da kapalıysa dock'ta simge olarak durur. Menü araçları (sistem tepsisi, Wi-Fi, ses, pil, saat, hava durumu, Bluetooth ve diğerleri) menü çubuğunda, kapalıysa dock'ta durur; her biri kendi panelini açar. Anahtarla aç/kapat, tutamaçtan (≡) sürükleyerek sırala; bu sekme açıkken menü çubuğundaki (kapalıysa dock'taki) simgeleri de fareyle sürükleyerek sıralayabilirsin. Göz simgesini kapattığın öğeler menü çubuğunda ve dock'ta yer kaplamaz: bir okun içinde durur, okun üzerine gelince açılır." FontSize="12" Foreground="#CCFFFFFF" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <TextBlock Text="Notch araçları" FontSize="13.5" FontWeight="SemiBold" Margin="0,8,0,4"/>
+            <!-- notch araclari: menu cubugu kapaliyken bu liste akordeon gibi kapanir -->
+            <Border x:Name="NotchMbWrap" ClipToBounds="True">
+            <StackPanel>
+            <StackPanel x:Name="NotchExtrasBox">
+              <StackPanel x:Name="NotchExtras">
+                <Border x:Name="RowMbMedia" Tag="media" CornerRadius="8" Background="Transparent">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xEC4F;" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="Medya (çalan parça ve kontroller)" VerticalAlignment="Center" Tag="ChkMbMedia" Cursor="Hand" Background="Transparent"/>
+                    <CheckBox x:Name="ChkMbMedia" Grid.Column="3" Content=""/>
+                    <Border x:Name="GripMbMedia" Grid.Column="2" Tag="media" Width="30" Height="30" Margin="0,0,-4,0" CornerRadius="6" Background="Transparent" Cursor="SizeNS" ToolTip="Sürükleyerek sırala">
+                      <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE76F;" FontSize="14" Foreground="#88FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Border x:Name="RowMbStatus" Tag="status" CornerRadius="8" Background="Transparent">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE9D9;" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="Durum (işlemci, bellek, disk, ağ)" VerticalAlignment="Center" Tag="ChkMbStatus" Cursor="Hand" Background="Transparent"/>
+                    <CheckBox x:Name="ChkMbStatus" Grid.Column="3" Content=""/>
+                    <Border x:Name="GripMbStatus" Grid.Column="2" Tag="status" Width="30" Height="30" Margin="0,0,-4,0" CornerRadius="6" Background="Transparent" Cursor="SizeNS" ToolTip="Sürükleyerek sırala">
+                      <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE76F;" FontSize="14" Foreground="#88FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Border x:Name="RowMbTimer" Tag="timer" CornerRadius="8" Background="Transparent">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE916;" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="Zamanlayıcı (çalışırken kalan süre görünür)" VerticalAlignment="Center" Tag="ChkMbTimer" Cursor="Hand" Background="Transparent"/>
+                    <CheckBox x:Name="ChkMbTimer" Grid.Column="3" Content=""/>
+                    <Border x:Name="GripMbTimer" Grid.Column="2" Tag="timer" Width="30" Height="30" Margin="0,0,-4,0" CornerRadius="6" Background="Transparent" Cursor="SizeNS" ToolTip="Sürükleyerek sırala">
+                      <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE76F;" FontSize="14" Foreground="#88FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </Grid>
+                </Border>
+                <Border x:Name="RowMbShelf" Tag="shelf" CornerRadius="8" Background="Transparent">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE7B8;" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="Raf (dosya ve metinleri simgeye sürükle)" VerticalAlignment="Center" Tag="ChkMbShelf" Cursor="Hand" Background="Transparent"/>
+                    <CheckBox x:Name="ChkMbShelf" Grid.Column="3" Content=""/>
+                    <Border x:Name="GripMbShelf" Grid.Column="2" Tag="shelf" Width="30" Height="30" Margin="0,0,-4,0" CornerRadius="6" Background="Transparent" Cursor="SizeNS" ToolTip="Sürükleyerek sırala">
+                      <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE76F;" FontSize="14" Foreground="#88FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+            </StackPanel>
+            </Border>
+            <!-- menu cubugu acikken bu bolum akordeon gibi kapanir -->
+            <Border x:Name="NotchDsWrap" ClipToBounds="True">
+            <StackPanel>
+            <StackPanel x:Name="DsNotchBox">
+              <StackPanel x:Name="DsNotchRows"/>
+            </StackPanel>
+            </StackPanel>
+            </Border>
+            <TextBlock Text="Menü araçları" FontSize="13.5" FontWeight="SemiBold" Margin="0,16,0,4"/>
+            <!-- menu araclari: hava durumu, Bluetooth, ucak modu ... -->
+            <StackPanel x:Name="QuickRows"/>
+            <!-- menu cubugu ayiricilari ve bosluklari -->
+            <TextBlock Text="Ayırıcılar ve boşluklar" FontSize="13.5" FontWeight="SemiBold" Margin="0,16,0,4"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Simgelerin arasına ince bir ayırıcı çizgi ya da boşluk koyar; menü çubuğunda, o kapalıysa dock'ta görünür. Yeni eklenen en başta belirir: bu sekme açıkken menü çubuğunda (kapalıysa dock'ta) sürükleyerek istediğin yere taşı, tek birini silmek için üzerine gelip X'e bas."/>
+            <DockPanel LastChildFill="False">
+              <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button x:Name="BtnMbSepAdd" Content="Ayırıcı ekle"/>
+                <Button x:Name="BtnMbSpaceAdd" Content="Boşluk ekle"/>
+              </StackPanel>
+              <Button x:Name="BtnMbSlotClear" DockPanel.Dock="Right" Content="Hepsini kaldır" Margin="0"/>
+            </DockPanel>
+          </StackPanel>
+
+          <!-- DOCK -->
+          <StackPanel x:Name="PgDock" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Dock"/>
+            <TextBlock Style="{StaticResource Head}" Text="KONUM"/>
+            <TextBlock Text="Ekranın hangi kenarında" FontSize="12" Foreground="#CCFFFFFF" Margin="0,0,0,2"/>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="RbEdgeBottom" GroupName="DockEdge" Content="Altta" Margin="0,5,24,5"/>
+              <RadioButton x:Name="RbEdgeLeft" GroupName="DockEdge" Content="Solda" Margin="0,5,24,5"/>
+              <RadioButton x:Name="RbEdgeRight" GroupName="DockEdge" Content="Sağda" Margin="0,5,24,5"/>
+              <RadioButton x:Name="RbEdgeTop" GroupName="DockEdge" Content="Üstte" ToolTipService.ShowOnDisabled="True"/>
+            </StackPanel>
+            <TextBlock Text="O kenarda nerede dursun" FontSize="12" Foreground="#CCFFFFFF" Margin="0,10,0,4"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="40"/><ColumnDefinition Width="*"/><ColumnDefinition Width="40"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="26"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <!-- konum degeri, tutamacin tam ustunde (tutamakla birlikte kayar) -->
+              <Canvas Grid.Column="1" ClipToBounds="False" IsHitTestVisible="False">
+                <Border x:Name="DockPosBubble" Padding="7,2" CornerRadius="6" Background="#2EFFFFFF">
+                  <TextBlock x:Name="DockPosText" FontSize="11.5" FontWeight="SemiBold"/>
+                </Border>
+              </Canvas>
+              <TextBlock x:Name="DockPosMin" Grid.Row="1" Text="Sol" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center"/>
+              <!-- tam orta isareti (kaydirici yaklasinca buraya yapisir) -->
+              <Border Grid.Row="1" Grid.Column="1" Width="2" Height="14" CornerRadius="1" Background="#66FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+              <Slider x:Name="DockPos" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" VerticalAlignment="Center"/>
+              <TextBlock x:Name="DockPosMax" Grid.Row="1" Grid.Column="2" Text="Sağ" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" TextAlignment="Right"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Kaydırdıkça dock o kenar boyunca hemen yer değiştirir; ortaya getirince kendiliğinden ortalanır. Örneğin Solda ve kaydırıcı en başta: dock sol kenarın en üstünde durur."/>
+            <TextBlock Style="{StaticResource Head}" Text="GÖRÜNÜRLÜK"/>
+            <RadioButton x:Name="RbFixed" GroupName="Mode" Content="Sabit"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Dock her zaman görünür; ekranı kaplayan pencereler dock'a kadar uzanır, arkasında kalmaz."/>
+            <RadioButton x:Name="RbSmart" GroupName="Mode" Content="Akıllı"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Bir pencere dock'un üstüne gelince gizlenir, fareyi dock'un kenarına götürünce görünür."/>
+            <RadioButton x:Name="RbPeek" GroupName="Mode" Content="Kenarda"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Dock gizli durur, sadece fare dock'un olduğu ekran kenarına gelince görünür."/>
+            <TextBlock Style="{StaticResource Head}" Text="İÇERİK"/>
+            <CheckBox x:Name="ChkStartBtn" Content="Dock'ta Başlat düğmesini göster"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Dock'un başındaki Windows simgesi; tıklayınca Başlat menüsü açılır. Kaldırırsan Başlat menüsünü açmak için klavyedeki Windows tuşunu kullanman gerekir. Dock'ta Başlat'a sağ tıklayıp “Dock'tan kaldır” ile de kaldırabilirsin."/>
+            <CheckBox x:Name="ChkDockBtn" Content="Dock'ta Kovan ayarları düğmesini göster"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Bal peteği simgesi diğer simgeler gibi dock'ta durur ve sürüklenebilir; tıklayınca bu pencere açılır. Sağ tıklayıp “Dock'tan kaldır” ile de kaldırabilirsin."/>
+            <CheckBox x:Name="ChkTrash" Content="Geri Dönüşüm Kutusu'nu göster"/>
+            <CheckBox x:Name="ChkDownloads" Content="İndirilenler klasörünü göster"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Geri Dönüşüm Kutusu'nun yanında durur. Tıklayınca ne olacağını aşağıdan seç."/>
+            <StackPanel x:Name="DlViews" Orientation="Horizontal" Margin="0,4,0,0">
+              <RadioButton x:Name="RbDlGrid" GroupName="DlView" Content="Simge olarak göster" Margin="0,5,22,5"/>
+              <RadioButton x:Name="RbDlList" GroupName="DlView" Content="Liste olarak göster" Margin="0,5,22,5"/>
+              <RadioButton x:Name="RbDlOpen" GroupName="DlView" Content="Klasörü aç"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Head}" Text="GRUPLAR"/>
+            <CheckBox x:Name="ChkGrouping" Content="Öğeleri grup yapmayı etkinleştir"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Dock'ta bir uygulamaya sağ tıklayıp “Grup yap…” de, gruba eklemek istediğin diğer uygulamalara tıkla ve “Grup oluştur”a bas. Gruba tıklayınca içindeki uygulamalar bir pencerede açılır; sağ tıklayıp grubu dağıtabilirsin."/>
+            <TextBlock Style="{StaticResource Head}" Text="AYIRICILAR"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Ayırıcı ekleyince dock kısa bir süre düzenleme moduna geçer: ayırıcılar kalın siyah çizgi olarak görünür, sürükleyerek istediğin yere taşıyabilirsin; tek birini silmek için üstündeki X'e bas. Daha sonra düzenlemek için “Ayırıcıları düzenle”ye bas. Bu sırada diğer simgeler kilitlidir (kararır, ortalarında kilit işareti görünür)."/>
+            <!-- ekle solda; duzenle ve kaldir en sagda (yalnizca dock'ta ayirici varken) -->
+            <DockPanel LastChildFill="False">
+              <Button x:Name="BtnSepAdd" DockPanel.Dock="Left" Content="Ayırıcı ekle"/>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="BtnSepEdit" Content="Ayırıcıları düzenle"/>
+                <Button x:Name="BtnSepClear" Content="Tüm ayırıcıları kaldır" Margin="0"/>
+              </StackPanel>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Head}" Text="BOŞLUKLAR"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Simgelerin arasına bir simge genişliğinde boşluk koyar. Boşluk ekleyince dock kısa bir süre düzenleme moduna geçer: boşluklar kesikli çerçeveyle görünür, sürükleyerek taşınır ve üstündeki X ile silinir. Birkaç saniye bir şey taşımazsan ya da başka sekmeye geçersen simgeler eski haline döner."/>
+            <DockPanel LastChildFill="False">
+              <Button x:Name="BtnSpaceAdd" DockPanel.Dock="Left" Content="Boşluk ekle"/>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="BtnSpaceEdit" Content="Boşlukları düzenle"/>
+                <Button x:Name="BtnSpaceClear" Content="Tüm boşlukları kaldır" Margin="0"/>
+              </StackPanel>
+            </DockPanel>
+            <TextBlock Style="{StaticResource Head}" Text="BOYUT"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Küçük" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Slider x:Name="DockSize" Grid.Column="1" Minimum="60" Maximum="150" TickFrequency="5" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="Büyük" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock x:Name="DockSizeText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Dock'taki bütün öğelerin boyutu."/>
+            <TextBlock Text="Üzerine gelince büyüme" FontSize="12" Foreground="#CCFFFFFF" Margin="0,30,0,6"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Kapalı" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Slider x:Name="DockHover" Grid.Column="1" Minimum="0" Maximum="60" TickFrequency="2" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="Çok" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock x:Name="DockHoverText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Fareyle bir öğenin üzerine gelince ne kadar büyüyeceği. En solda büyümez. (Sistem → Dock animasyonları kapalıyken de büyümez.)"/>
+            <TextBlock Text="Ekran kenarına uzaklık" FontSize="12" Foreground="#CCFFFFFF" Margin="0,30,0,6"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Kenarda" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Slider x:Name="DockGap" Grid.Column="1" Minimum="0" Maximum="40" TickFrequency="1" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="Uzak" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock x:Name="DockGapText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Dock ile ekranın kenarı arasındaki boşluk (0 = kenara yapışık). Sabit modda pencereler de bu boşluk kadar geride biter."/>
+          </StackPanel>
+
+          <!-- GORUNUM -->
+          <StackPanel x:Name="PgLook" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Görünüm"/>
+            <TextBlock Style="{StaticResource Head}" Text="TEMA"/>
+            <RadioButton x:Name="RbThemeSystem" GroupName="Theme" Content="Windows temasına uy"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Windows açık moddaysa açık, koyu moddaysa koyu görünür. Windows'ta mod değişince Kovan da birkaç saniye içinde, yeniden başlamadan geçiş yapar."/>
+            <RadioButton x:Name="RbThemeDark" GroupName="Theme" Content="Siyah"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Menü çubuğu, dock ve paneller her zaman koyu."/>
+            <RadioButton x:Name="RbThemeLight" GroupName="Theme" Content="Beyaz"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Menü çubuğu, dock ve paneller her zaman açık renk."/>
+            <RadioButton x:Name="RbThemeAuto" GroupName="Theme" Content="Siyah / Beyaz otomatik"/>
+            <TextBlock Style="{StaticResource Hint}" Text="Windows karanlık moddaysa Siyah, açık moddaysa Beyaz olur; mod değişince Kovan da birkaç saniye içinde geçiş yapar. Aşağıdaki saydamlık ve bulanıklık ayarların iki temada da geçerlidir."/>
+            <!-- Siyah ya da Beyaz secilince akordeon gibi acilir: dock ve panellerin saydamligi / bulanikligi -->
+            <Border x:Name="ThemeOptsWrap" ClipToBounds="True">
+              <StackPanel x:Name="ThemeOpts">
+                <TextBlock Style="{StaticResource Head}" Text="DOCK"/>
+                <TextBlock Text="Saydamlık" FontSize="12" Foreground="#CCFFFFFF" Margin="0,0,0,6"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Opak" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <Slider x:Name="DockTrans" Grid.Column="1" Minimum="0" Maximum="90" TickFrequency="1" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="Saydam" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                  <TextBlock x:Name="DockTransText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10" Text="Dock şeridinin arka planı; simgeler hep net kalır. Saydamlaştıkça arkadaki pencereler ve duvar kağıdı görünür."/>
+                <CheckBox x:Name="ChkDockGlass" Content="Dock arka planını bulanıklaştır"/>
+                <TextBlock Style="{StaticResource HintSw}" Text="Dock'un arkasındaki pencereler ve duvar kağıdı buzlu cam gibi bulanık görünür (Sistem → Performans'taki ayarla aynıdır)."/>
+                <Grid x:Name="DockBlurRow" Margin="0,8,0,0">
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Az" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <Slider x:Name="DockBlurAmt" Grid.Column="1" Minimum="10" Maximum="100" TickFrequency="5" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="Çok" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                  <TextBlock x:Name="DockBlurAmtText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Bulanıklık miktarı. Az olunca arkadaki ayrıntılar seçilir, çok olunca yalnızca renkleri kalır."/>
+                </Grid>
+                <TextBlock Style="{StaticResource Head}" Text="PENCERELER VE MENÜLER"/>
+                <TextBlock Text="Saydamlık" FontSize="12" Foreground="#CCFFFFFF" Margin="0,0,0,6"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Opak" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <Slider x:Name="PanelTrans" Grid.Column="1" Minimum="0" Maximum="70" TickFrequency="1" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="Saydam" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                  <TextBlock x:Name="PanelTransText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,10" Text="Menü çubuğundan ve dock'tan açılan pencerelerin (sağ tık menüleri, Wi-Fi, ses, takvim, klasör yığınları) arka planı. Saydamlaştıkça arkadaki pencereler görünür."/>
+                <CheckBox x:Name="ChkPanelBlur" Content="Pencerelerin ve menülerin arka planını bulanıklaştır"/>
+                <TextBlock Style="{StaticResource HintSw}" Text="Pencerelerin ve menülerin arkasında görünenler buzlu cam gibi bulanıklaşır; saydamlık açıkken fark edilir. Sistem → Performans'ta buzlu cam kapalıysa uygulanmaz."/>
+                <Grid x:Name="PanelBlurRow" Margin="0,8,0,0">
+                  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="Az" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <Slider x:Name="PanelBlur" Grid.Column="1" Minimum="10" Maximum="100" TickFrequency="5" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="Çok" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                  <TextBlock x:Name="PanelBlurText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Bulanıklık miktarı. Az olunca arkadaki ayrıntılar seçilir, çok olunca yalnızca renkleri kalır."/>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <TextBlock Style="{StaticResource Head}" Text="VURGU RENGİ"/>
+            <WrapPanel x:Name="Swatches"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+              <TextBlock Text="Özel renk:" VerticalAlignment="Center" Foreground="#CCFFFFFF" Margin="0,0,10,0"/>
+              <TextBox x:Name="AccentBox" Width="100"/>
+              <Border x:Name="AccentPreview" Width="26" Height="26" CornerRadius="13" Margin="10,0,0,0" BorderBrush="#55FFFFFF" BorderThickness="1"/>
+            </StackPanel>
+            <TextBlock Text="Tema ve vurgu rengi Kovan kapanıp açılmadan hemen uygulanır. Vurgu rengi değişince bu pencere aynı sekmede yeniden kurulur." FontSize="11.5" Foreground="#88FFFFFF" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <TextBlock Style="{StaticResource Head}" Text="EKRAN KÖŞELERİ"/>
+            <CheckBox x:Name="ChkCorners" Content="Ekranın köşelerini yuvarlat"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Ekranın dört köşesine siyah, yuvarlak birer parça konur; ekran macOS'taki gibi yuvarlak köşeli görünür. Tıklamaları engellemez, her pencerenin üstünde kalır."/>
+            <Grid x:Name="CornerRow" Margin="0,8,0,0">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+              <TextBlock Text="Küçük" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,0,10,0"/>
+              <Slider x:Name="CornerRadius" Grid.Column="1" Minimum="4" Maximum="40" TickFrequency="1" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="Büyük" FontSize="11.5" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock x:Name="CornerRadiusText" Grid.Column="3" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
+              <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Köşelerin yuvarlaklığı. Kaydırdıkça ekranda hemen görünür."/>
+            </Grid>
+          </StackPanel>
+
+          <!-- SISTEM -->
+          <StackPanel x:Name="PgSystem" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Sistem"/>
+            <TextBlock Style="{StaticResource Head}" Text="WINDOWS GÖREV ÇUBUĞU"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Kovan açıkken Windows görev çubuğu hep gizlidir; fareyle ekranın kenarına gidince de görünmez. Kovan'dan çıkmak için dock'ta herhangi bir öğeye sağ tıkla ya da aşağıdaki Çıkış bölümünü kullan. Kovan kapanınca görev çubuğu geri gelir."/>
+            <TextBlock Style="{StaticResource Head}" Text="BAŞLANGIÇ"/>
+            <CheckBox x:Name="ChkStartup" Content="Windows açılınca Kovan'ı başlat"/>
+            <TextBlock Style="{StaticResource Head}" Text="PERFORMANS"/>
+            <CheckBox x:Name="ChkGlass" Content="Dock'ta buzlu cam efektini kullan"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Kapatınca dock'un ve panellerin arkasındaki bulanıklık hesaplanmaz; bunun yerine temaya göre yarı saydam siyah ya da beyaz bir arka plan kullanılır. Daha az işlemci kullanır. Pencere ve menülerin bulanıklığı Görünüm → Tema'dan ayarlanır."/>
+            <CheckBox x:Name="ChkDockAnim" Content="Dock animasyonlarını kullan" Margin="0,12,0,6"/>
+            <TextBlock Style="{StaticResource HintSw}" Text="Kapatınca dock'ta üzerine gelince büyüme, uygulama açılırken zıplama, simgelerin belirip kaybolması, sürüklerken kayma ve dock'un gizlenip görünürken kayması olmaz; her şey anında değişir."/>
+            <TextBlock Style="{StaticResource Head}" Text="DİL"/>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="RbLangAuto" GroupName="Lang" Content="Sistem dili" Margin="0,5,26,5"/>
+              <RadioButton x:Name="RbLangTr" GroupName="Lang" Content="Türkçe" Margin="0,5,26,5"/>
+              <RadioButton x:Name="RbLangEn" GroupName="Lang" Content="English"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="Kovan'ın arayüz dili. Sistem dili: Windows Türkçe ise Türkçe, başka bir dildeyse İngilizce. Seçince yeniden başlamadan hemen değişir."/>
+            <TextBlock Style="{StaticResource Head}" Text="SIFIRLAMA"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Menü Çubuğu, Notch, Dock, Görünüm ve Sistem sekmelerindeki bütün ayarlar tek seferde ilk kurulum değerlerine döner. Sabitlenmiş uygulamalar, ayırıcılar ve kaydettiğin varsayılanlar silinmez."/>
+            <Button x:Name="BtnResetAll" Content="Bütün ayarları sıfırla" HorizontalAlignment="Left"/>
+            <TextBlock Style="{StaticResource Head}" Text="DİĞER"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Ayar dosyasını aç: Kovan'ın bütün ayarlarının tutulduğu settings.json Not Defteri'nde açılır; elle değiştirdiğin değerler Kovan'dan çıkıp yeniden açınca geçerli olur. Rafı temizle: notch rafındaki bütün dosya ve metinler raftan kaldırılır; dosyaların kendisi silinmez."/>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="BtnJson" Content="Ayar dosyasını aç"/>
+              <Button x:Name="BtnShelf" Content="Rafı temizle"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Head}" Text="ÇIKIŞ"/>
+            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10" Text="Kovan tamamen kapanır: dock, menü çubuğu ve notch kaybolur, Windows görev çubuğu geri gelir. Yeniden açmak için Kovan.exe'yi çalıştır (Windows açılınca başlat seçiliyse bir sonraki açılışta kendiliğinden başlar)."/>
+            <Button x:Name="BtnQuitSys" Content="Kovan'dan çık" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <!-- HAKKINDA -->
+          <StackPanel x:Name="PgAbout" Visibility="Collapsed">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Hakkında"/>
+            <TextBlock Style="{StaticResource Head}" Text="KOVAN"/>
+            <Border Background="#0DFFFFFF" CornerRadius="10" Padding="14,12">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Path Data="M 50,0 L 93.3,25 L 93.3,75 L 50,100 L 6.7,75 L 6.7,25 Z" Stretch="Uniform" Width="30" Height="30" Fill="#F5B83D" VerticalAlignment="Top" Margin="0,2,12,0"/>
+                <StackPanel Grid.Column="1">
+                  <TextBlock x:Name="AboutTitle" FontWeight="SemiBold"/>
+                  <TextBlock x:Name="AboutPath" FontSize="11.5" Foreground="#88FFFFFF" TextTrimming="CharacterEllipsis" Margin="0,2,0,10"/>
+                  <WrapPanel>
+                    <Button x:Name="BtnFolder" Content="Klasörü aç" Margin="0,0,8,6"/>
+                    <Button x:Name="BtnRestart" Content="Yeniden başlat" Margin="0,0,8,6"/>
+                    <Button x:Name="BtnQuit" Content="Kovan'dan çık" Margin="0,0,8,6"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <TextBlock Style="{StaticResource Head}" Text="GELİŞTİRİCİ"/>
+            <Border Background="#0DFFFFFF" CornerRadius="10" Padding="14,12">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="90"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <TextBlock Text="Ad Soyad" Foreground="#88FFFFFF" VerticalAlignment="Center"/>
+                <TextBlock x:Name="DevName" Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Grid.Row="1" Text="E-posta" Foreground="#88FFFFFF" VerticalAlignment="Center" Margin="0,10,0,0"/>
+                <TextBlock x:Name="DevMail" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Margin="0,10,0,0" Cursor="Hand" TextDecorations="Underline" Foreground="ACCENTTXT" ToolTip="E-posta yaz"/>
+                <Button x:Name="BtnCopyMail" Grid.Row="1" Grid.Column="2" Content="Kopyala" Margin="0,8,0,0"/>
+              </Grid>
+            </Border>
+            <TextBlock Style="{StaticResource Head}" Text="DESTEK OL"/>
+            <Border Background="#0DFFFFFF" CornerRadius="10" Padding="14,12">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                  <TextBlock Text="Kovan'ı beğendiysen bir kahve ısmarlayabilirsin" FontWeight="SemiBold"/>
+                  <TextBlock x:Name="SupportNote" Text="Kovan ücretsizdir. Destek olmak tamamen isteğe bağlıdır; her katkı geliştirmeye devam etmemi sağlar." FontSize="11.5" Foreground="#88FFFFFF" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+                <Border x:Name="BtnCoffee" Grid.Column="1" Background="#FFFFDD00" CornerRadius="10" Padding="16,9" Cursor="Hand" VerticalAlignment="Center" ToolTip="Buy Me a Coffee sayfasını tarayıcıda açar">
+                  <TextBlock Text="Buy me a coffee" FontWeight="SemiBold" Foreground="#FF1A1A1A" FontSize="13.5"/>
+                </Border>
+              </Grid>
+            </Border>
+          </StackPanel>
+
+        </Grid>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</Window>
