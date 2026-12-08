@@ -297,7 +297,7 @@ namespace Kovan
             if (Quick.Is(tag))
             {
                 MenuPanel qp;
-                if (!qPanels.TryGetValue(tag, out qp)) { qp = Quick.Create(tag); qp.Anchor = qItems[tag]; qPanels[tag] = qp; }
+                if (!qPanels.TryGetValue(tag, out qp)) { qp = Quick.Create(tag); if (qp == null) return null; qp.Anchor = qItems[tag]; qPanels[tag] = qp; }
                 return qp;
             }
             return null;
@@ -327,6 +327,7 @@ namespace Kovan
                 int xi = Array.IndexOf(ExtraTags, tag);
                 if (xi >= 0) { if (App.NotchUi != null) App.NotchUi.ShowPanel(xi, anchor ?? extras[ExtraKeys[xi]]); return; }
                 if (App.NotchUi != null) App.NotchUi.ClosePanel();
+                if (Quick.Direct(tag)) { HidePanels(); Quick.InvokeDirect(tag); return; }
                 var p = PanelFor(tag); if (p == null) return;
                 p.Anchor = anchor ?? DefaultAnchor(tag);
                 p.Toggle();

@@ -32,9 +32,12 @@ namespace Kovan
     // ===================================================================== ortak: anahtarlar, durum, arka plan isleri
     public static class Quick
     {
-        public static readonly string[] Keys = { "weather", "bluetooth", "airplane", "nightlight", "focus", "access", "captions", "hotspot", "nearby", "cast", "project" };
-        public static readonly string[] Names = { "Hava durumu", "Bluetooth", "Uçak modu", "Gece ışığı", "Odaklanma", "Erişilebilirlik", "Canlı altyazı", "Mobil etkin nokta", "Yakındaki paylaşım", "Yayınla", "Yansıt" };
-        public static readonly int[] Glyphs = { 0x26C5, 0xE702, 0xE709, 0xE708, Focus.GlyphCode, 0xE776, 0xE7F0, 0xE704, 0xE72D, 0xEC15, 0xEBC6 };
+        public static readonly string[] Keys = { "weather", "bluetooth", "airplane", "nightlight", "focus", "notifications", "access", "captions", "hotspot", "nearby", "cast", "project" };
+        public static readonly string[] Names = { "Hava durumu", "Bluetooth", "Uçak modu", "Gece ışığı", "Odaklanma", "Bildirimler", "Erişilebilirlik", "Canlı altyazı", "Mobil etkin nokta", "Yakındaki paylaşım", "Yayınla", "Yansıt" };
+        public static readonly int[] Glyphs = { 0x26C5, 0xE702, 0xE709, 0xE708, Focus.GlyphCode, 0xEA8F, 0xE776, 0xE7F0, 0xE704, 0xE72D, 0xEC15, 0xEBC6 };
+        // paneli olmayan oge: tiklayinca dogrudan Windows'un kendi penceresi acilir (bildirimler: bildirim merkezi, Win + N)
+        public static bool Direct(string k) { return k == "notifications"; }
+        public static void InvokeDirect(string k) { if (k == "notifications") Press(VK_LWIN, 0x4E); }
         public static readonly FontFamily SymbolFont = new FontFamily("Segoe UI Symbol");
         public static bool SyncMode;   // test (--shot): arka plan isleri hemen, ayni is parcaciginda
 
@@ -117,6 +120,7 @@ namespace Kovan
                             case "airplane": { var on = Airplane.Get(); r[k] = on == true ? 1 : 0; break; }
                             case "nightlight": r[k] = NightLight.Get() == true ? 1 : 0; break;
                             case "focus": r[k] = Focus.Active() == true ? 1 : 0; break;
+                            case "notifications": r[k] = Focus.Dnd() == true ? 1 : 0; break;
                             case "captions": r[k] = Running("LiveCaptions") ? 1 : 0; break;
                             case "hotspot": r[k] = Hotspot.On() ? 1 : 0; break;
                             case "nearby": r[k] = Nearby.Get() == 0 ? -1 : 0; break;
@@ -945,6 +949,27 @@ namespace Kovan
                 return (bool)activeProp.GetValue(mgr, null);
             }
             catch (Exception ex) { mgr = null; if (++fails >= 3) unsupported = true; Log.Write("Odaklanma: " + ex.Message); return null; }
+        }
+
+        // Rahatsiz etmeyin (ya da odaklanma) acik mi: bildirim modu Unrestricted degilse bildirimler susturulmustur
+        static bool dndUnsupported; static int dndFails; static object toastMgr; static System.Reflection.PropertyInfo modeProp;
+        public static bool? Dnd()
+        {
+            if (dndUnsupported) return null;
+            try
+            {
+                if (toastMgr == null)
+                {
+                    var t = Type.GetType("Windows.UI.Notifications.ToastNotificationManager, Windows.UI, ContentType=WindowsRuntime");
+                    var gd = t == null ? null : t.GetMethod("GetDefault", Type.EmptyTypes);
+                    if (gd == null) { dndUnsupported = true; return null; }
+                    toastMgr = gd.Invoke(null, null);
+                    modeProp = toastMgr == null ? null : toastMgr.GetType().GetProperty("NotificationMode");
+                    if (toastMgr == null || modeProp == null) { dndUnsupported = true; return null; }
+                }
+                return Convert.ToInt32(modeProp.GetValue(toastMgr, null)) != 0;   // 0: Unrestricted
+            }
+            catch (Exception ex) { toastMgr = null; if (++dndFails >= 3) dndUnsupported = true; Log.Write("Bildirim modu: " + ex.Message); return null; }
         }
     }
 
