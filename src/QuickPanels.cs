@@ -47,12 +47,12 @@ namespace Kovan
         public static FontFamily FontFor(string k) { return k == "weather" ? SymbolFont : k == "focus" && Focus.Font != null ? Focus.Font : Ui.IconFont; }
         // simge yazisi: odaklanma simgesi Windows Ayarlar'in kendi yazi tipinden gelir (menu cubugu, dock, ayarlar)
         public static void ApplyFont(TextBlock t, string k) { if (t != null && k == "focus" && Focus.Font != null) t.FontFamily = Focus.Font; }
-        // bildirimler simgesi: odaklanma aciksa F285 (Windows'taki gibi), degilse zil
+        // bildirimler simgesi: odaklanma ya da rahatsiz etmeyin aciksa F285 (Windows'taki gibi), degilse zil
         public const int NotifFocusGlyph = 0xF285;
         public static void SyncNotifGlyph(TextBlock t)
         {
             if (t == null) return;
-            string want = ((char)(State("notifications") == 2 ? NotifFocusGlyph : Glyph("notifications"))).ToString();
+            string want = ((char)(State("notifications") > 0 ? NotifFocusGlyph : Glyph("notifications"))).ToString();
             if (t.Text != want) t.Text = want;
         }
         public static string SettingKey(string k) { return "mb" + char.ToUpper(k[0]) + k.Substring(1); }
