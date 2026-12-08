@@ -47,6 +47,18 @@ namespace Kovan
         public static FontFamily FontFor(string k) { return k == "weather" ? SymbolFont : k == "focus" && Focus.Font != null ? Focus.Font : Ui.IconFont; }
         // simge yazisi: odaklanma simgesi Windows Ayarlar'in kendi yazi tipinden gelir (menu cubugu, dock, ayarlar)
         public static void ApplyFont(TextBlock t, string k) { if (t != null && k == "focus" && Focus.Font != null) t.FontFamily = Focus.Font; }
+        // bildirimler simgesi: odaklanma aciksa odaklanma simgesi, degilse zil
+        static FontFamily notifFont;
+        public static void SyncNotifGlyph(TextBlock t)
+        {
+            if (t == null) return;
+            bool focus = State("notifications") == 2;
+            if (!focus && notifFont == null) notifFont = t.FontFamily;
+            string want = ((char)(focus ? Focus.GlyphCode : Glyph("notifications"))).ToString();
+            if (t.Text != want) t.Text = want;
+            var f = focus && Focus.Font != null ? Focus.Font : notifFont;
+            if (f != null && !Equals(t.FontFamily, f)) t.FontFamily = f;
+        }
         public static string SettingKey(string k) { return "mb" + char.ToUpper(k[0]) + k.Substring(1); }
         // ilk kurulumda hava durumu ve Bluetooth gorunur, digerleri ayarlardan acilir
         public static bool DefaultOn(string k) { return k == "weather" || k == "bluetooth"; }
@@ -121,7 +133,8 @@ namespace Kovan
                             case "airplane": { var on = Airplane.Get(); r[k] = on == true ? 1 : 0; break; }
                             case "nightlight": r[k] = NightLight.Get() == true ? 1 : 0; break;
                             case "focus": r[k] = Focus.Active() == true ? 1 : 0; break;
-                            case "notifications": r[k] = Focus.Dnd() == true ? 1 : 0; break;
+                            // 2: odaklanma acik (simge odaklanma simgesine doner), 1: rahatsiz etmeyin
+                            case "notifications": r[k] = Focus.Active() == true ? 2 : Focus.Dnd() == true ? 1 : 0; break;
                             case "captions": r[k] = Running("LiveCaptions") ? 1 : 0; break;
                             case "hotspot": r[k] = Hotspot.On() ? 1 : 0; break;
                             case "nearby": r[k] = Nearby.Get() == 0 ? -1 : 0; break;

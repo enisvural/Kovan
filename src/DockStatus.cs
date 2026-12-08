@@ -664,6 +664,7 @@ namespace Kovan
                     if (Quick.Is(kv.Key) && kv.Key != "weather")
                     {
                         int st = Quick.State(kv.Key);
+                        if (kv.Key == "notifications") Quick.SyncNotifGlyph(kv.Value);
                         kv.Value.Foreground = Ui.Brush(st > 0 ? Ui.Accent : Ui.ThemeColor("#FFFFFFFF")); op = st < 0 ? 0.45 : 1;
                     }
                     if (g != null && kv.Value.Text != g) kv.Value.Text = g;

@@ -166,24 +166,6 @@
       </Border>
 
       <ScrollViewer x:Name="SetScroll" VerticalScrollBarVisibility="Auto">
-        <ScrollViewer.Resources>
-          <!-- Settings: a clearly visible scrollbar with a track on the right -->
-          <Style TargetType="ScrollBar">
-            <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="Width" Value="14"/><Setter Property="MinWidth" Value="0"/>
-            <Setter Property="Template"><Setter.Value>
-              <ControlTemplate TargetType="ScrollBar">
-                <Border Background="#1F8A8A8A" CornerRadius="7" Margin="2,4,2,4">
-                  <Track x:Name="PART_Track" IsDirectionReversed="True">
-                    <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False" OverridesDefaultStyle="True"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
-                    <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False" OverridesDefaultStyle="True"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
-                    <Track.Thumb><Thumb MinHeight="30" OverridesDefaultStyle="True"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="T" Background="#998A8A8A" CornerRadius="5" Margin="1,0,1,0"/><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="#CC8A8A8A"/></Trigger><Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Background" Value="#E68A8A8A"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-                  </Track>
-                </Border>
-              </ControlTemplate>
-            </Setter.Value></Setter>
-          </Style>
-        </ScrollViewer.Resources>
         <Grid Margin="0,0,10,0">
 
           <!-- MENU CUBUGU (notch ayarlari da burada) -->

@@ -698,6 +698,7 @@ namespace Kovan
             {
                 if (k == "weather") continue;
                 int st = Quick.State(k); var g = qGlyphs[k];
+                if (k == "notifications") Quick.SyncNotifGlyph(g);
                 double op = st < 0 ? 0.45 : 1; if (g.Opacity != op) g.Opacity = op;
                 bool acc = st > 0;
                 if (acc && !(g.Tag is string)) { g.Foreground = Ui.Brush(Ui.Accent); g.Tag = "acc"; }

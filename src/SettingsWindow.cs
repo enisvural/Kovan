@@ -963,6 +963,25 @@ namespace Kovan
                 scrTarget = Math.Max(0, Math.Min(sv.ScrollableHeight, bas - 56 * (e.Delta / 120.0)));
                 if (!scrTimer.IsEnabled) scrTimer.Start();
             };
+            // tani: kaydirma calismiyor bildirimi icin (kovan.log, pencere basina en fazla 60 satir)
+            int diag = 0;
+            Action<string> dlog = m =>
+            {
+                if (shot || diag++ >= 60) return;
+                var cap = Mouse.Captured as FrameworkElement; var over = Mouse.DirectlyOver as FrameworkElement;
+                Log.Write("ayar-kaydirma " + m + " | win " + Math.Round(Win.ActualWidth) + "x" + Math.Round(Win.ActualHeight) + " " + Win.WindowState
+                    + " | sv vp " + Math.Round(sv.ViewportHeight) + " ext " + Math.Round(sv.ExtentHeight) + " kay " + Math.Round(sv.ScrollableHeight) + " ofs " + Math.Round(sv.VerticalOffset)
+                    + " vis " + sv.ComputedVerticalScrollBarVisibility + " | over " + (over != null ? over.GetType().Name + ":" + over.Name : "-") + " cap " + (cap != null ? cap.GetType().Name + ":" + cap.Name : "-"));
+            };
+            Win.PreviewMouseWheel += (s, e) => dlog("tekerlek " + e.Delta + " kaynak " + e.OriginalSource.GetType().Name + " hedef " + (scrTarget.HasValue ? Math.Round(scrTarget.Value).ToString() : "-"));
+            Win.PreviewMouseLeftButtonDown += (s, e) => { var p = e.GetPosition(sv); if (p.X > sv.ActualWidth - 30 && p.X <= sv.ActualWidth + 2) dlog("sag kenar tik " + e.OriginalSource.GetType().Name + " x " + Math.Round(p.X)); };
+            DateTime scLog = DateTime.MinValue;
+            sv.ScrollChanged += (s, e) =>
+            {
+                bool size = e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0;
+                if (!size && (e.VerticalChange == 0 || (DateTime.Now - scLog).TotalMilliseconds < 400)) return;
+                scLog = DateTime.Now; dlog("degisti dv " + Math.Round(e.VerticalChange));
+            };
             Chk("ChkDockAnim").Click += delegate { SetVal("dockAnimations", Is(Chk("ChkDockAnim").IsChecked)); if (App.Dock != null) App.Dock.Reload(); };
             foreach (var n in new[] { "RbLangAuto", "RbLangTr", "RbLangEn" })
                 Rb(n).Checked += delegate
