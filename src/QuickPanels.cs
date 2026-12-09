@@ -942,18 +942,65 @@ namespace Kovan
         // Windows bunun icin uygulamalara arayuz vermiyor (FocusSessionManager sinirli erisim). Bildirim merkezi
         // (Win+N) acilir, dugmesine erisilebilirlik arayuzuyle (UI Automation, fare kullanmadan) basilir, merkez kapatilir.
         // Dugme kimlikleri: DoNotDisturbButton (ac / kapa), StartButton (odaklanmayi baslat), StopButton (oturumu bitir).
+        // Gizli calisma: merkez acilmadan once penceresi tamamen saydam yapilir (WS_EX_LAYERED, alfa 0), dugmeye basilip
+        // kapatildiktan sonra eski haline getirilir. Pencere kapaliyken de durur; EnumWindows onu listelemedigi icin
+        // FindWindowEx ile aranir, bulunamazsa ilk seferde gorunur acilir ve tutamac saklanir.
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-        static bool centerBusy;
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+        const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000;
+        static bool centerBusy; static IntPtr centerHwnd;
+        public static bool Busy { get { return centerBusy; } }
+        static bool IsShellCore(IntPtr h)
+        {
+            if (h == IntPtr.Zero) return false;
+            var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128);
+            if (c.ToString() != "Windows.UI.Core.CoreWindow") return false;
+            uint pid; GetWindowThreadProcessId(h, out pid);
+            try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase); }
+            catch { return false; }
+        }
+        // acik bildirim merkezi (on planda), yoksa Zero
         static IntPtr CenterWindow()
         {
-            var h = GetForegroundWindow(); if (h == IntPtr.Zero) return IntPtr.Zero;
-            var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128);
-            if (c.ToString() != "Windows.UI.Core.CoreWindow") return IntPtr.Zero;
-            uint pid; GetWindowThreadProcessId(h, out pid);
-            try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ? h : IntPtr.Zero; }
-            catch { return IntPtr.Zero; }
+            var h = GetForegroundWindow();
+            if (!IsShellCore(h)) return IntPtr.Zero;
+            if (centerHwnd == IntPtr.Zero || !IsWindow(centerHwnd)) centerHwnd = h;
+            return h;
+        }
+        // kapaliyken de bildirim merkezi penceresi (saydam yapmak icin)
+        static IntPtr FindCenter()
+        {
+            if (centerHwnd != IntPtr.Zero && IsWindow(centerHwnd)) return centerHwnd;
+            centerHwnd = IntPtr.Zero;
+            IntPtr h = IntPtr.Zero;
+            for (int i = 0; i < 200; i++)
+            {
+                h = FindWindowEx(IntPtr.Zero, h, "Windows.UI.Core.CoreWindow", null);
+                if (h == IntPtr.Zero) break;
+                var t = new System.Text.StringBuilder(128); GetWindowText(h, t, 128);
+                string s = t.ToString();
+                if ((s.IndexOf("Notification", StringComparison.OrdinalIgnoreCase) >= 0 || s.IndexOf("Bildirim", StringComparison.OrdinalIgnoreCase) >= 0) && IsShellCore(h))
+                    return centerHwnd = h;
+            }
+            return IntPtr.Zero;
+        }
+        // Kovan ya da merkez yarida kalirsa (cokme) merkez saydam kalmasin: acilista ve her islemden sonra
+        public static void RepairCenter()
+        {
+            try
+            {
+                var h = FindCenter(); if (h == IntPtr.Zero) return;
+                int ex = GetWindowLong(h, GWL_EXSTYLE);
+                if ((ex & WS_EX_LAYERED) != 0) { SetLayeredWindowAttributes(h, 0, 255, 2); SetWindowLong(h, GWL_EXSTYLE, ex & ~WS_EX_LAYERED); Log.Write("Bildirim merkezi saydamligi geri alindi"); }
+            }
+            catch { }
         }
         // ids: denenecek dugmeler (ilk bulunana basilir). done(true): basildi. Arka planda calisir.
         public static void CenterPress(string[] ids, Action<bool> done)
@@ -962,11 +1009,21 @@ namespace Kovan
             centerBusy = true;
             Quick.Bg(() =>
             {
-                IntPtr h = IntPtr.Zero;
+                IntPtr h = IntPtr.Zero, ghost = IntPtr.Zero; bool opened = false; int ex0 = 0;
                 try
                 {
                     h = CenterWindow();
-                    if (h == IntPtr.Zero) Quick.Press(Quick.VK_LWIN, 0x4E);
+                    if (h == IntPtr.Zero)
+                    {
+                        // kullanici acmamis: gizli ac
+                        var g = FindCenter();
+                        if (g != IntPtr.Zero)
+                        {
+                            ex0 = GetWindowLong(g, GWL_EXSTYLE);
+                            if ((ex0 & WS_EX_LAYERED) == 0 && SetWindowLong(g, GWL_EXSTYLE, ex0 | WS_EX_LAYERED) != 0 && SetLayeredWindowAttributes(g, 0, 0, 2)) ghost = g;
+                        }
+                        Quick.Press(Quick.VK_LWIN, 0x4E); opened = true;
+                    }
                     for (int i = 0; i < 50 && h == IntPtr.Zero; i++) { System.Threading.Thread.Sleep(40); h = CenterWindow(); }
                     if (h == IntPtr.Zero) { Log.Write("Bildirim merkezi acilmadi"); return false; }
                     var root = System.Windows.Automation.AutomationElement.FromHandle(h);
@@ -986,11 +1043,21 @@ namespace Kovan
                     if (el.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern, out p)) ((System.Windows.Automation.TogglePattern)p).Toggle();
                     else if (el.TryGetCurrentPattern(System.Windows.Automation.InvokePattern.Pattern, out p)) ((System.Windows.Automation.InvokePattern)p).Invoke();
                     else return false;
-                    System.Threading.Thread.Sleep(250);
+                    System.Threading.Thread.Sleep(ghost != IntPtr.Zero ? 120 : 250);
                     return true;
                 }
                 catch (Exception ex) { Log.Write("Bildirim merkezi dugmesi: " + ex.Message); return false; }
-                finally { if (h != IntPtr.Zero && CenterWindow() == h) Quick.Press(Quick.VK_ESCAPE); }
+                finally
+                {
+                    // yalnizca bizim actigimizi kapat; kapanma animasyonu bitene kadar saydam kalsin
+                    if (opened && h != IntPtr.Zero && CenterWindow() == h) Quick.Press(Quick.VK_ESCAPE);
+                    if (ghost != IntPtr.Zero)
+                    {
+                        for (int i = 0; i < 20 && GetForegroundWindow() == ghost; i++) System.Threading.Thread.Sleep(30);
+                        System.Threading.Thread.Sleep(450);
+                        try { SetLayeredWindowAttributes(ghost, 0, 255, 2); SetWindowLong(ghost, GWL_EXSTYLE, ex0); } catch { }
+                    }
+                }
             }, r => { centerBusy = false; Quick.Refresh(); if (done != null) done(r is bool && (bool)r); });
         }
         // odaklanma oturumunu baslat (kapaliysa) ya da bitir (aciksa)
@@ -1050,7 +1117,7 @@ namespace Kovan
             body.Children.Add(Note("Odaklanma oturumu süresince bildirimler susturulur ve görev çubuğundaki rozetler gizlenir."));
             state = Text("", 13, "#FFFFFFFF", FontWeights.SemiBold); state.Margin = new Thickness(4, 0, 4, 8);
             body.Children.Add(state);
-            body.Children.Add(Row(0xE7E7, "Odaklanmayı başlat ya da bitir", Lang.L("Windows bildirim merkezi üzerinden"), false, () => Focus.ToggleSession(ok => { if (!ok) SetStatus("Windows bildirim merkezindeki düğmeye basılamadı.", null, null); Refresh(); })));
+            body.Children.Add(Row(0xE7E7, "Odaklanmayı başlat ya da bitir", Lang.L("Windows bildirim merkezi üzerinden"), false, () => Focus.ToggleSession(ok => { if (!ok) SetStatus("Windows bildirim merkezindeki düğmeye basılamadı.", null, null); Refresh(); if (Win.IsVisible && !Win.Activate()) Win.Hide(); })));
             body.Children.Add(Row(0xE823, "Saat uygulamasında odaklanma", Lang.L("Süre, molalar ve günlük hedef"), false, () => { Win.Hide(); Open("ms-clock:"); }));
             refreshers.Add(() =>
             {
@@ -1088,7 +1155,7 @@ namespace Kovan
             var focusBox = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             body.Children.Add(focusBox);
             int focusSt = -2;
-            Action<bool> after = ok => { focusSt = -2; if (!ok) SetStatus("Windows bildirim merkezindeki düğmeye basılamadı.", null, null); Refresh(); };
+            Action<bool> after = ok => { focusSt = -2; if (!ok) SetStatus("Windows bildirim merkezindeki düğmeye basılamadı.", null, null); Refresh(); if (Win.IsVisible && !Win.Activate()) Win.Hide(); };
             body.Children.Add(SwitchRow(0xE7ED, "Rahatsız etmeyin", null, () => Focus.Dnd(), v => { if ((Focus.Dnd() == true) != v) Focus.ToggleDnd(after); }));
             body.Children.Add(Row(0xE823, "Saat uygulamasında odaklanma", Lang.L("Süre, molalar ve günlük hedef"), false, () => { Win.Hide(); Open("ms-clock:"); }));
             body.Children.Add(Row(0xEA8F, "Bildirim merkezini aç", Lang.L("Windows bildirim merkezi") + " · Win + N", false, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));

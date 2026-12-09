@@ -37,7 +37,8 @@ namespace Kovan
             Win = (Window)Ui.ReadXaml(xaml);
             var bd = Win.Content as Border;
             if (bd != null) { bd.Background = Dock.PanelBrush(); bd.BorderBrush = Dock.PanelBorder(); bd.BorderThickness = new Thickness(1); }   // dock'un sag tik menusuyle ayni arka plan
-            Win.Deactivated += delegate { if (Win.IsVisible) { Win.Hide(); closedAt = DateTime.Now; } };
+            // bildirim merkezi gizlice acilip kapanirken (Focus.CenterPress) panel kapanmaz, islem bitince yeniden etkinlesir
+            Win.Deactivated += delegate { if (Win.IsVisible && !Focus.Busy) { Win.Hide(); closedAt = DateTime.Now; } };
             Win.KeyDown += (s, e) => { if (e.Key == Key.Escape) Win.Hide(); };
             // icerik buyuyunce (ag listesi vb.) dock'un ustundeki panel dock'a tasmasin: yeniden yerlestir
             Win.SizeChanged += delegate { if (Win.IsVisible && Win.Left > -5000) { Place(); Glass(); } };

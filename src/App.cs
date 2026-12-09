@@ -59,6 +59,7 @@ namespace Kovan
             if (shot == null)
             {
                 CreateTray(); Lang.StartTimer();
+                Focus.RepairCenter();   // onceki oturum yarida kaldiysa bildirim merkezi saydam kalmasin
                 try { KNative.WatchPower(); } catch (Exception ex) { Log.Write("Uyku izlenemiyor: " + ex.Message); }
             }
             // Windows gorev cubugu: Kovan (dock) acikken hep gizlidir, fareyle kenara gidilince de gorunmez; Kovan kapaninca geri gelir
