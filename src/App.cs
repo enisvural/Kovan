@@ -176,6 +176,15 @@ namespace Kovan
                             sw2.Win.Close();
                         }
                         catch (Exception ex) { Log.Write("Ayarlar resmi: " + ex); }
+                    // "--center-test dnd|focus": rahatsiz etmeyini / odaklanmayi bildirim merkezi uzerinden bir kez degistirir
+                    int ci = Array.IndexOf(args, "--center-test");
+                    if (ci >= 0 && ci + 1 < args.Length)
+                    {
+                        var fr = new System.Windows.Threading.DispatcherFrame(); var t0 = DateTime.Now;
+                        Action<bool> cb = ok => { Log.Write("center-test " + args[ci + 1] + ": " + ok + " " + (int)(DateTime.Now - t0).TotalMilliseconds + " ms, dnd " + Focus.Dnd() + " focus " + Focus.Active()); fr.Continue = false; };
+                        if (args[ci + 1] == "focus") Focus.ToggleSession(cb); else Focus.ToggleDnd(cb);
+                        System.Windows.Threading.Dispatcher.PushFrame(fr);
+                    }
                     Quit();
                 }
             };

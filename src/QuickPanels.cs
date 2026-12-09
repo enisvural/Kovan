@@ -938,6 +938,65 @@ namespace Kovan
             }
             catch { return null; }
         }
+        // ---- odaklanmayi / rahatsiz etmeyini dogrudan acip kapatma
+        // Windows bunun icin uygulamalara arayuz vermiyor (FocusSessionManager sinirli erisim). Bildirim merkezi
+        // (Win+N) acilir, dugmesine erisilebilirlik arayuzuyle (UI Automation, fare kullanmadan) basilir, merkez kapatilir.
+        // Dugme kimlikleri: DoNotDisturbButton (ac / kapa), StartButton (odaklanmayi baslat), StopButton (oturumu bitir).
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int n);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        static bool centerBusy;
+        static IntPtr CenterWindow()
+        {
+            var h = GetForegroundWindow(); if (h == IntPtr.Zero) return IntPtr.Zero;
+            var c = new System.Text.StringBuilder(128); GetClassName(h, c, 128);
+            if (c.ToString() != "Windows.UI.Core.CoreWindow") return IntPtr.Zero;
+            uint pid; GetWindowThreadProcessId(h, out pid);
+            try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName.Equals("ShellExperienceHost", StringComparison.OrdinalIgnoreCase) ? h : IntPtr.Zero; }
+            catch { return IntPtr.Zero; }
+        }
+        // ids: denenecek dugmeler (ilk bulunana basilir). done(true): basildi. Arka planda calisir.
+        public static void CenterPress(string[] ids, Action<bool> done)
+        {
+            if (centerBusy) return;
+            centerBusy = true;
+            Quick.Bg(() =>
+            {
+                IntPtr h = IntPtr.Zero;
+                try
+                {
+                    h = CenterWindow();
+                    if (h == IntPtr.Zero) Quick.Press(Quick.VK_LWIN, 0x4E);
+                    for (int i = 0; i < 50 && h == IntPtr.Zero; i++) { System.Threading.Thread.Sleep(40); h = CenterWindow(); }
+                    if (h == IntPtr.Zero) { Log.Write("Bildirim merkezi acilmadi"); return false; }
+                    var root = System.Windows.Automation.AutomationElement.FromHandle(h);
+                    System.Windows.Automation.AutomationElement el = null;
+                    for (int t = 0; t < 10 && el == null; t++)
+                    {
+                        foreach (var id in ids)
+                        {
+                            el = root.FindFirst(System.Windows.Automation.TreeScope.Descendants,
+                                new System.Windows.Automation.PropertyCondition(System.Windows.Automation.AutomationElement.AutomationIdProperty, id));
+                            if (el != null) break;
+                        }
+                        if (el == null) System.Threading.Thread.Sleep(60);
+                    }
+                    if (el == null) { Log.Write("Bildirim merkezinde dugme yok: " + string.Join(", ", ids)); return false; }
+                    object p;
+                    if (el.TryGetCurrentPattern(System.Windows.Automation.TogglePattern.Pattern, out p)) ((System.Windows.Automation.TogglePattern)p).Toggle();
+                    else if (el.TryGetCurrentPattern(System.Windows.Automation.InvokePattern.Pattern, out p)) ((System.Windows.Automation.InvokePattern)p).Invoke();
+                    else return false;
+                    System.Threading.Thread.Sleep(250);
+                    return true;
+                }
+                catch (Exception ex) { Log.Write("Bildirim merkezi dugmesi: " + ex.Message); return false; }
+                finally { if (h != IntPtr.Zero && CenterWindow() == h) Quick.Press(Quick.VK_ESCAPE); }
+            }, r => { centerBusy = false; Quick.Refresh(); if (done != null) done(r is bool && (bool)r); });
+        }
+        // odaklanma oturumunu baslat (kapaliysa) ya da bitir (aciksa)
+        public static void ToggleSession(Action<bool> done) { CenterPress(Active() == true ? new[] { "StopButton" } : new[] { "StartButton" }, done); }
+        public static void ToggleDnd(Action<bool> done) { CenterPress(new[] { "DoNotDisturbButton" }, done); }
+
         // Arayuz calisma aninda aranir (derleme Windows 10'da da bozulmasin: oradaki Windows.UI.winmd'de bu tur yok)
         static bool unsupported; static int fails; static object mgr; static System.Reflection.PropertyInfo activeProp;
         // true: oturum acik, false: kapali, null: okunamadi (Windows 10 ya da eski Windows 11)
@@ -991,7 +1050,7 @@ namespace Kovan
             body.Children.Add(Note("Odaklanma oturumu süresince bildirimler susturulur ve görev çubuğundaki rozetler gizlenir."));
             state = Text("", 13, "#FFFFFFFF", FontWeights.SemiBold); state.Margin = new Thickness(4, 0, 4, 8);
             body.Children.Add(state);
-            body.Children.Add(Row(0xE7E7, "Odaklanmayı başlat ya da bitir", Lang.L("Bildirim merkezi") + " · Win + N", false, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));
+            body.Children.Add(Row(0xE7E7, "Odaklanmayı başlat ya da bitir", Lang.L("Windows bildirim merkezi üzerinden"), false, () => Focus.ToggleSession(ok => { if (!ok) SetStatus("Windows bildirim merkezindeki düğmeye basılamadı.", null, null); Refresh(); })));
             body.Children.Add(Row(0xE823, "Saat uygulamasında odaklanma", Lang.L("Süre, molalar ve günlük hedef"), false, () => { Win.Hide(); Open("ms-clock:"); }));
             refreshers.Add(() =>
             {
@@ -1024,11 +1083,14 @@ namespace Kovan
             list = new StackPanel();
             scroll = new ScrollViewer { Content = list, MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             body.Children.Add(scroll);
-            // odaklanma (Windows bildirim merkezindeki gibi): durum ve baslat / bitir. Windows oturumu uygulamalarin
-            // baslatmasina izin vermiyor; dugme bildirim merkezini acar, oradaki Odaklan dugmesiyle baslar.
+            // odaklanma ve rahatsiz etmeyin (Windows bildirim merkezindeki gibi): dogrudan acilir / kapanir
+            // (Focus.CenterPress: bildirim merkezi bir an acilip dugmesine basilir)
             var focusBox = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
             body.Children.Add(focusBox);
             int focusSt = -2;
+            Action<bool> after = ok => { focusSt = -2; if (!ok) SetStatus("Windows bildirim merkezindeki düğmeye basılamadı.", null, null); Refresh(); };
+            body.Children.Add(SwitchRow(0xE7ED, "Rahatsız etmeyin", null, () => Focus.Dnd(), v => { if ((Focus.Dnd() == true) != v) Focus.ToggleDnd(after); }));
+            body.Children.Add(Row(0xE823, "Saat uygulamasında odaklanma", Lang.L("Süre, molalar ve günlük hedef"), false, () => { Win.Hide(); Open("ms-clock:"); }));
             body.Children.Add(Row(0xEA8F, "Bildirim merkezini aç", Lang.L("Windows bildirim merkezi") + " · Win + N", false, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));
             refreshers.Add(() =>
             {
@@ -1037,8 +1099,7 @@ namespace Kovan
                 {
                     focusSt = fs; focusBox.Children.Clear();
                     string sub = Lang.L(fs == 1 ? "Açık · bitirmek için tıklayın" : fs == 0 ? "Kapalı · başlatmak için tıklayın" : "Durum okunamadı");
-                    focusBox.Children.Add(Row(Quick.NotifFocusGlyph, "Odaklanma", sub, fs == 1, () => { Win.Hide(); Quick.Press(Quick.VK_LWIN, 0x4E); }));
-                    focusBox.Children.Add(Row(0xE823, "Saat uygulamasında odaklanma", Lang.L("Süre, molalar ve günlük hedef"), false, () => { Win.Hide(); Open("ms-clock:"); }));
+                    focusBox.Children.Add(Row(Quick.NotifFocusGlyph, "Odaklanma", sub, fs == 1, () => Focus.ToggleSession(after)));
                 }
                 var d = Focus.Dnd();
                 dnd.Text = Lang.L(d == true ? "Rahatsız etmeyin açık: bildirimler susturuluyor" : "Bildirimler açık");
